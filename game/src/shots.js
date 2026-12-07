@@ -1,0 +1,66 @@
+// The screenshot scenes behind ?shot=menu|play|goal|end. Each one plays the real rules
+// forward from a fresh world, both teams steered by the same AI that plays the game, so
+// the frame is what a real match looks like and the same seed always gives the same frame.
+
+import { MATCH_SECONDS, STEP } from './config.js';
+import { SCREEN_OVER, SCREEN_PLAY, SCREEN_TITLE } from './render.js';
+
+const MENU_SECONDS = 6;
+const PLAY_SECONDS = 24;
+const LIMIT_SECONDS = 400;
+const SAMPLE = STEP;
+
+/** Run the world forward until `until(state)` is true. `clocked` steps the real match
+ * (the clock runs, so a goal or a play frame shows real elapsed time); otherwise
+ * attract mode runs and the clock is held. */
+function simulate(world, until, limitSeconds, clocked) {
+  const steps = Math.floor(limitSeconds / SAMPLE);
+  for (let i = 0; i < steps; i += 1) {
+    if (clocked) {
+      world.step(SAMPLE, null);
+      if (world.state.phase === 'over') world.reset();
+    } else {
+      world.attract(SAMPLE);
+    }
+    if (until(world.state)) return true;
+  }
+  return false;
+}
+
+/**
+ * Set `world` to the named scene (menu, play, goal or end; any other name is menu) and
+ * return the screen to draw over it and the best result to show.
+ */
+export function stageShot(name, world) {
+  world.reset();
+  if (name === 'play') {
+    simulate(world, () => world.state.time > PLAY_SECONDS, LIMIT_SECONDS, true);
+    return { screen: SCREEN_PLAY, best: '' };
+  }
+  if (name === 'goal') {
+    // Play until somebody scores; the world freezes mid-celebration for the shot.
+    const scored = simulate(world, () => world.state.phase === 'goal', LIMIT_SECONDS, true);
+    if (!scored) {
+      // A goalless simulation is still a match in progress; nudge the ball into the
+      // net by hand so the goal frame exists for every seed.
+      const s = world.state;
+      s.ball.x = 70 + 1140 + 4;
+      s.ball.y = 96 + 556 / 2;
+      s.ball.vx = 200; s.ball.vy = 0;
+      world.step(SAMPLE, null);
+    }
+    return { screen: SCREEN_PLAY, best: '' };
+  }
+  if (name === 'end') {
+    // A full match: step directly (not attract mode, which holds the clock) until
+    // the whistle blows.
+    const steps = Math.floor((MATCH_SECONDS + 30) / SAMPLE);
+    for (let i = 0; i < steps; i += 1) {
+      world.step(SAMPLE, null);
+      if (world.state.phase === 'over') break;
+    }
+    return { screen: SCREEN_OVER, best: '' };
+  }
+  simulate(world, () => world.state.time > MENU_SECONDS, LIMIT_SECONDS);
+  return { screen: SCREEN_TITLE, best: '' };
+}

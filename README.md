@@ -1,0 +1,49 @@
+# Sunset Strikers
+
+[![make.fun](https://make.fun/badge/best-soccer-game-20261207-1600.svg)](https://make.fun/c/best-soccer-game-20261207-1600)
+[![rank](https://make.fun/badge/best-soccer-game-20261207-1600/Mitselwixel/sunset-strikers/rank.svg)](https://make.fun/c/best-soccer-game-20261207-1600)
+[![reward](https://make.fun/badge/best-soccer-game-20261207-1600/Mitselwixel/sunset-strikers/reward.svg)](https://make.fun/c/best-soccer-game-20261207-1600)
+
+A 5-a-side arcade soccer game that plays offline in a desktop browser from its own
+static files — built for the [make.fun](https://make.fun/c/best-soccer-game-20261207-1600)
+"Best Soccer Game" bounty.
+
+**Ember FC vs Azure Rovers**, under the floodlights, in front of a bouncing crowd.
+Two-minute matches, real ball physics, an AI opponent that dribbles, passes and
+shoots, goalkeepers who rush out and clear, goal celebrations with confetti, and a
+full-time whistle with a result screen.
+
+## Play
+
+Open `game/index.html` in a desktop browser (or serve `game/` with any static
+server — `node serve.ts` serves it on http://localhost:8080). No network requests,
+no build step, no external assets; every sound is synthesised in code.
+
+| Control | Action |
+| --- | --- |
+| WASD / arrow keys | Move (you control the ringed Ember player nearest the ball) |
+| Space | Shoot (aim with the pointer, or up/down to pick a corner) |
+| X | Pass to the most open teammate |
+| Click | Shoot towards the pointer |
+| Shift | Sprint |
+| P / Esc | Pause |
+| M | Mute |
+| Enter | Kick off / play again |
+
+Win the ball, work it up the pitch, and beat the keeper before the clock runs out.
+The match ends at full time — the result screen shows the score and lets you run
+it back.
+
+## Layout
+
+- `game/` — the playable game as static files (`index.html` + ES modules under `src/`)
+- `game/src/world.js` — rules: physics, AI, goals, clock, kickoffs
+- `game/src/render.js` — canvas drawing: pitch, stands, crowd, scoreboard, screens
+- `game/src/audio.js` — synthesised sound effects (WebAudio, no audio files)
+- `screenshots/` — real renders of the game's own code
+- `main.ts` — hands the game in to make.fun (copies `game/` and `screenshots/`, writes `dossier.json`)
+- `vendor/makefun-game.ts` — the make.fun dossier library, copied from the kit unchanged
+
+## License
+
+MIT — see [LICENSE](LICENSE).
