@@ -4,7 +4,8 @@
 // can react (sound, banner) without the world knowing about screens or sound.
 // Nothing here allocates after createWorld returns.
 
-import { ALLY_SKILL, BALL, CELEBRATION_SECONDS, DIFFICULTY, FIELD, FORMATION, GOAL, MATCH_SECONDS, PITCH, PLAYER, SHOT, STEP, TACKLE, TEAM } from './config.js';
+import { ALLY_SKILL, BALL, BARK, CELEBRATION_SECONDS, DIFFICULTY, FIELD, FORMATION, GOAL, MATCH_SECONDS, PITCH, PLAYER, SHOT, STEP, TACKLE, TEAM, TOAST, TRAIL } from './config.js';
+import { createRandom } from './random.js';
 
 export const EVENT_GOAL = 1;
 export const EVENT_OVER = 2;
@@ -46,7 +47,21 @@ export function createWorld(random, options) {
     particles: [],
     time: 0,
     shots: { home: 0, away: 0 },
+    /** Ribbon trail (game-dna ribbon-trails): recent ball positions, oldest
+     * first; drawn tapered and fading by the renderer. Cleared on kickoff. */
+    trail: [],
+    /** Milestone toasts (game-dna toasts): {title, sub, colour, born}. */
+    toasts: [],
+    /** Bark bubbles (game-dna bark-bubbles): {player, text, born, life}. */
+    barks: [],
+    /** Seconds until another "Mine!" call may fire. */
+    barkCd: 0,
+    /** A team that trailed at any point: taking the lead later is a comeback. */
+    wasBehind: { home: false, away: false },
   };
+  // Bark decisions run on their own seeded stream, never the match random:
+  // a shout must never change a result (game-dna bark-bubbles rule).
+  const barkRandom = createRandom(987654321);
   for (let t = 0; t < 2; t += 1) {
     const team = t === 0 ? 'home' : 'away';
     for (let i = 0; i < 5; i += 1) {
@@ -70,6 +85,8 @@ export function createWorld(random, options) {
       p.facing = p.team === 'home' ? 0 : Math.PI;
     }
     // Kickoff: the kicking team's nearest forward takes the ball at the centre spot.
+    // A teleported ball leaves no trail across the pitch (ribbon-trails: clear).
+    state.trail.length = 0;
     const b = state.ball;
     b.x = PITCH.x + PITCH.width / 2; b.y = PITCH.y + PITCH.height / 2;
     b.vx = 0; b.vy = 0; b.z = 0; b.vz = 0; b.spin = 0;
@@ -86,6 +103,11 @@ export function createWorld(random, options) {
     state.goalTimer = 0; state.scorer = null;
     state.kickoffTeam = 'home';
     state.particles.length = 0;
+    state.trail.length = 0;
+    state.toasts.length = 0;
+    state.barks.length = 0;
+    state.barkCd = 0;
+    state.wasBehind.home = false; state.wasBehind.away = false;
     state.time = 0;
     state.shots.home = 0; state.shots.away = 0;
     placeTeams('home');
@@ -169,6 +191,20 @@ export function createWorld(random, options) {
         colour: i % 3 === 0 ? '#ffffff' : '#ffd166', size: 2 + random() * 1.5,
       });
     }
+  }
+
+  /** Milestone toast (game-dna toasts): one card per milestone, top-right,
+   * sliding in and leaving on its own timer line. Never per frame. */
+  function pushToast(title, sub, colour) {
+    if (state.toasts.length >= 3) state.toasts.shift();
+    state.toasts.push({ title, sub, colour, born: state.time });
+  }
+
+  /** Bark bubble (game-dna bark-bubbles): a short line over one player.
+   * At most two at once; the oldest goes when a new one arrives. */
+  function pushBark(playerIdx, text, life) {
+    if (state.barks.length >= 2) state.barks.shift();
+    state.barks.push({ player: playerIdx, text, born: state.time, life });
   }
 
   function kickBall(p, dirX, dirY, power, lift, spin, kind) {
@@ -547,6 +583,20 @@ export function createWorld(random, options) {
     return null;
   }
 
+  /** Age the toast and bark overlays by one step (game-dna toasts /
+   * bark-bubbles), in every phase — including the goal celebration, where
+   * the world is frozen but the overlays still age. */
+  function ageOverlays(dt) {
+    // Toasts and barks leave on their own timers.
+    for (let i = state.toasts.length - 1; i >= 0; i -= 1) {
+      if (state.time - state.toasts[i].born > TOAST.hold + TOAST.fade) state.toasts.splice(i, 1);
+    }
+    for (let i = state.barks.length - 1; i >= 0; i -= 1) {
+      if (state.time - state.barks[i].born > state.barks[i].life) state.barks.splice(i, 1);
+    }
+    if (state.barkCd > 0) state.barkCd -= dt;
+  }
+
   function step(dt, input) {
     let events = 0;
     state.time += dt;
@@ -554,6 +604,7 @@ export function createWorld(random, options) {
       state.goalTimer -= dt;
       state.netAmp *= Math.exp(-1.6 * dt);
       updateParticles(dt);
+      ageOverlays(dt);
       if (state.goalTimer <= 0) {
         state.kickoffTeam = state.scorer === 'home' ? 'away' : 'home';
         placeTeams(state.kickoffTeam);
@@ -563,7 +614,7 @@ export function createWorld(random, options) {
       }
       return events;
     }
-    if (state.phase === 'over') { updateParticles(dt); return events; }
+    if (state.phase === 'over') { updateParticles(dt); ageOverlays(dt); return events; }
 
     // Ball-carrier tracking: a slow ball touching a player is trapped and dribbled.
     const b = state.ball;
@@ -582,6 +633,13 @@ export function createWorld(random, options) {
           if (sp < BALL.trapSpeed || p.role === 'GK') {
             p.hasBall = true;
             if (p.team === 'home' && p.role !== 'GK') selectControlled();
+            // Bark bubble (game-dna bark-bubbles): a receiver sometimes calls
+            // for the ball — guarded by a cooldown and its own random stream,
+            // so it can never change a result.
+            if (p.role !== 'GK' && state.barkCd <= 0 && barkRandom() < BARK.callChance) {
+              pushBark(state.players.indexOf(p), 'Mine!', BARK.callLife);
+              state.barkCd = BARK.cooldown;
+            }
             break;
           }
           // A fast ball deflects off the player instead of being trapped.
@@ -622,12 +680,50 @@ export function createWorld(random, options) {
     }
 
     const goalTeam = stepBall(dt);
+    // Ribbon trail (game-dna ribbon-trails): record the ball while it flies
+    // fast and loose; a carried ball never reaches the speed gate. Points age
+    // out after TRAIL.life, so the ribbon fades instead of snapping off.
+    const ballSpeed = Math.hypot(b.vx, b.vy);
+    if (!carrier() && ballSpeed > TRAIL.minSpeed) {
+      state.trail.push({ x: b.x, y: b.y - (b.z || 0), age: 0 });
+      if (state.trail.length > TRAIL.maxPoints) state.trail.shift();
+    }
+    for (let i = state.trail.length - 1; i >= 0; i -= 1) {
+      state.trail[i].age += dt;
+      if (state.trail[i].age > TRAIL.life) state.trail.splice(i, 1);
+    }
+    ageOverlays(dt);
     // Squash-and-stretch pulse decays back to round (game-dna squash-stretch).
     b.squash *= Math.exp(-5 * dt);
     if (Math.abs(b.squash) < 0.02) b.squash = 0;
     state.netAmp *= Math.exp(-1.6 * dt);
     if (goalTeam) {
+      const other = goalTeam === 'home' ? 'away' : 'home';
+      // A team that trailed at any point and later takes the lead did it the
+      // hard way: remember the deficit now, toast the comeback at the lead.
+      if (state.score[goalTeam] < state.score[other]) state.wasBehind[goalTeam] = true;
       state.score[goalTeam] += 1;
+      // Milestone toasts (game-dna toasts): brace at two, hat-trick at three,
+      // comeback when a team that trailed takes the lead. One card each.
+      const goals = state.score[goalTeam];
+      const colour = TEAM[goalTeam].colour;
+      if (goals === 2) pushToast('BRACE!', `${TEAM[goalTeam].name} — two goals`, colour);
+      else if (goals === 3) pushToast('HAT-TRICK!', `${TEAM[goalTeam].name} — three goals`, colour);
+      else if (goals > 3) pushToast(`${goals} GOALS!`, `${TEAM[goalTeam].name} — unstoppable`, colour);
+      if (state.score[goalTeam] > state.score[other] && state.wasBehind[goalTeam]) {
+        pushToast('COMEBACK!', `${TEAM[goalTeam].name} take the lead`, colour);
+        state.wasBehind[goalTeam] = false;
+      }
+      // Bark bubble (game-dna bark-bubbles): the scorer shouts as the net
+      // ripples — the nearest scoring-team player to the goal mouth.
+      let scorerIdx = 0; let scorerD = Infinity;
+      for (let i = 0; i < state.players.length; i += 1) {
+        const p = state.players[i];
+        if (p.team !== goalTeam) continue;
+        const d = dist(p.x, p.y, b.x, b.y);
+        if (d < scorerD) { scorerD = d; scorerIdx = i; }
+      }
+      pushBark(scorerIdx, 'YES!', BARK.shoutLife);
       state.scorer = goalTeam;
       state.phase = 'goal';
       state.goalTimer = CELEBRATION_SECONDS;

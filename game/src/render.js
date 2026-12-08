@@ -3,7 +3,7 @@
 // colour. Flat shapes and canvas text for the HUD and the panels. The crowd dots are
 // placed once at boot from a seeded shuffle, so they never flicker between frames.
 
-import { BALL, CELEBRATION_SECONDS, DIFFICULTY, FIELD, FONT, GOAL, MATCH_SECONDS, PALETTE, PITCH, PLAYER, TEAM } from './config.js';
+import { BALL, CELEBRATION_SECONDS, DIFFICULTY, FIELD, FONT, GOAL, MATCH_SECONDS, MOTES, PALETTE, PITCH, PLAYER, TEAM, TOAST, TRAIL } from './config.js';
 import { createRandom } from './random.js';
 
 export const SCREEN_TITLE = 'title';
@@ -234,6 +234,65 @@ export function createRenderer(canvas) {
     ctx.restore();
   }
 
+  // Sunset dust motes (game-dna weather-particles, dust kind): warm specks
+  // drifting with the evening wind, in two depths. Their place is a pure
+  // function of the world clock, so a staged frame is always the same frame.
+  const motes = [];
+  {
+    const rnd = createRandom(20261208);
+    for (let i = 0; i < MOTES.count; i += 1) {
+      motes.push({
+        x0: rnd() * FIELD.width, y0: 8 + rnd() * (FIELD.height - 16),
+        size: 1.5 + rnd() * 2.5, speed: 0.6 + rnd() * 1.1,
+        ph: rnd() * Math.PI * 2, front: i < MOTES.front,
+        warm: rnd() < 0.7,
+      });
+    }
+  }
+
+  function drawMotes(time, front) {
+    // The scoreboard stays clear of drifting dust (weather-particles uiMode).
+    const sb = { x: 350, y: 0, w: 580, h: 116 };
+    for (const m of motes) {
+      if (m.front !== front) continue;
+      const span = FIELD.width + 40;
+      const x = (((m.x0 - time * MOTES.drift * m.speed) % span) + span) % span - 20;
+      const y = m.y0 + Math.sin(time * 0.45 + m.ph) * 7;
+      if (x > sb.x && x < sb.x + sb.w && y > sb.y && y < sb.y + sb.h) continue;
+      ctx.globalAlpha = front ? 0.10 : 0.22;
+      ctx.fillStyle = m.warm ? '#ffcf7d' : '#f4f6f8';
+      ctx.beginPath();
+      ctx.arc(x, y, m.size * (front ? 0.8 : 1), 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.globalAlpha = 1;
+  }
+
+  function drawTrail(trail) {
+    // Ribbon trail (game-dna ribbon-trails): a tapered curve through the
+    // ball's recent positions — a soft glow under a bright core, fading with
+    // age. Drawing only; the ball's path never changes.
+    const n = trail.length;
+    if (n < 2) return;
+    ctx.lineCap = 'round';
+    ctx.lineJoin = 'round';
+    for (let pass = 0; pass < 2; pass += 1) {
+      for (let i = 1; i < n; i += 1) {
+        const t = i / (n - 1); // 0 at the tail, 1 at the ball
+        const a = trail[i - 1]; const b = trail[i];
+        const w = Math.max(1, TRAIL.width * Math.pow(t, 1.3) * (pass === 0 ? 2 : 1));
+        ctx.strokeStyle = pass === 0
+          ? `rgba(255, 236, 190, ${0.16 * t})`
+          : `rgba(255, 250, 235, ${0.55 * Math.pow(t, 1.2)})`;
+        ctx.lineWidth = w;
+        ctx.beginPath();
+        ctx.moveTo(a.x, a.y);
+        ctx.lineTo(b.x, b.y);
+        ctx.stroke();
+      }
+    }
+  }
+
   function drawBall(b) {
     const r = BALL.radius;
     const lift = b.z || 0;
@@ -272,6 +331,93 @@ export function createRenderer(canvas) {
     ctx.arc(-2.5, -1.5, 3, 0, Math.PI * 2);
     ctx.fill();
     ctx.restore();
+  }
+
+  function drawBarks(state) {
+    // Bark bubbles (game-dna bark-bubbles): a short line over the speaker,
+    // popping in, following them, fading after its reading time. White card,
+    // dark text, tail pointing at the speaker's head.
+    ctx.font = `bold 14px ${FONT}`;
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    for (const bark of state.barks) {
+      const p = state.players[bark.player];
+      if (!p) continue;
+      const age = state.time - bark.born;
+      const pop = Math.min(1, age / 0.12);
+      const fade = Math.max(0, Math.min(1, (bark.life - age) / 0.3));
+      const alpha = Math.min(pop, fade);
+      if (alpha <= 0) continue;
+      const tw = ctx.measureText(bark.text).width;
+      const w = tw + 20; const h = 26;
+      const anchorX = p.x;
+      const top = p.y - PLAYER.radius - 14;
+      const cx = Math.max(w / 2 + 8, Math.min(FIELD.width - w / 2 - 8, anchorX));
+      const cy = Math.max(h / 2 + 4, top - h - 8);
+      ctx.save();
+      ctx.globalAlpha = alpha;
+      ctx.translate(cx, cy + h / 2);
+      ctx.scale(0.7 + 0.3 * pop, 0.7 + 0.3 * pop);
+      ctx.translate(-cx, -(cy + h / 2));
+      ctx.fillStyle = '#fdfdf8';
+      ctx.strokeStyle = 'rgba(20, 28, 36, 0.85)';
+      ctx.lineWidth = 1.5;
+      roundRect(cx - w / 2, cy - h / 2, w, h, 9);
+      ctx.fill();
+      ctx.stroke();
+      // Tail down toward the speaker.
+      ctx.beginPath();
+      ctx.moveTo(cx - 6, cy + h / 2 - 1);
+      ctx.lineTo(cx + 6, cy + h / 2 - 1);
+      ctx.lineTo(Math.max(cx - w / 2 + 4, Math.min(cx + w / 2 - 4, anchorX)), cy + h / 2 + 9);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillStyle = '#1c2430';
+      ctx.fillText(bark.text, cx, cy + 0.5);
+      ctx.restore();
+    }
+  }
+
+  function drawToasts(state) {
+    // Milestone toasts (game-dna toasts): cards slide in from the right edge
+    // under the scoreboard, stack, and leave on a timer line. One per event.
+    const x = FIELD.width - 16 - TOAST.width;
+    let y = 76;
+    ctx.textBaseline = 'middle';
+    for (const toast of state.toasts) {
+      const age = state.time - toast.born;
+      const enter = Math.min(1, age / TOAST.slide);
+      const fade = Math.max(0, Math.min(1, (TOAST.hold + TOAST.fade - age) / TOAST.fade));
+      const alpha = Math.min(enter, fade);
+      if (alpha <= 0) { y += 64; continue; }
+      const slideX = (1 - enter) * 320;
+      const h = 56;
+      ctx.save();
+      ctx.globalAlpha = alpha;
+      ctx.translate(slideX, 0);
+      ctx.fillStyle = PALETTE.panel;
+      roundRect(x, y, TOAST.width, h, 10);
+      ctx.fill();
+      ctx.strokeStyle = 'rgba(255,255,255,0.25)';
+      ctx.lineWidth = 1;
+      ctx.stroke();
+      ctx.fillStyle = toast.colour;
+      ctx.fillRect(x, y, 5, h);
+      ctx.textAlign = 'left';
+      ctx.fillStyle = PALETTE.banner;
+      ctx.font = `bold 20px ${FONT}`;
+      ctx.fillText(toast.title, x + 16, y + 18);
+      ctx.fillStyle = PALETTE.text;
+      ctx.font = `15px ${FONT}`;
+      ctx.fillText(toast.sub, x + 16, y + 40);
+      // Timer line: drains as the card's hold runs out.
+      const remain = Math.max(0, Math.min(1, (TOAST.hold - age) / TOAST.hold));
+      ctx.fillStyle = PALETTE.banner;
+      ctx.fillRect(x + 16, y + h - 5, (TOAST.width - 32) * remain, 2);
+      ctx.restore();
+      y += h + 8;
+    }
   }
 
   function drawParticles(particles) {
@@ -363,12 +509,16 @@ export function createRenderer(canvas) {
     } else { shakeAmp = 0; shakeFrame = 0; shakeLen = 0; }
     drawStands(state.time, state.phase === 'goal' ? 1 : 0);
     drawPitch();
+    drawMotes(state.time, false);
     drawGoals(state);
     // Players sorted so the lower ones draw last (a hint of depth).
     const players = state.players.slice().sort((a, b) => a.y - b.y);
     for (const p of players) drawPlayer(p, screen === SCREEN_PLAY && state.players[state.controlled] === p);
+    drawTrail(state.trail);
     drawBall(state.ball);
     drawParticles(state.particles);
+    drawMotes(state.time, true);
+    drawBarks(state);
     // Charge bar over the controlled player while a shot is being held.
     if (screen === SCREEN_PLAY && uiInfo.charge > 0) {
       const cp = state.players[state.controlled];
@@ -472,6 +622,10 @@ export function createRenderer(canvas) {
       ctx.textBaseline = 'alphabetic';
       ctx.fillText('You are Ember FC — the ringed player. Press C to tackle, Space to shoot.', 16, FIELD.height - 12);
     }
+
+    // Milestone toasts, last, after the HUD — never on the title screen,
+    // where attract-mode goals would announce to nobody.
+    if (screen !== SCREEN_TITLE) drawToasts(state);
   }
 
   return {

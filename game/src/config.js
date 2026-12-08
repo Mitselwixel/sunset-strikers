@@ -85,6 +85,50 @@ export const FEEL = {
   flashGoal: 0.5,
 };
 
+/** Ribbon trail (game-dna ribbon-trails): a tapered ribbon behind a fast
+ * loose ball — a bright core over a soft glow, fading in 0.22 s. Drawing
+ * only: it never moves the ball or changes a rule. */
+export const TRAIL = {
+  /** Seconds a trail point lives (the module's life, 220 ms). */
+  life: 0.22,
+  /** px/s before the ball leaves a trail (a carrier never reaches it). */
+  minSpeed: 350,
+  maxPoints: 14,
+  /** Ribbon width at the ball, tapering to 1 px at the tail. */
+  width: 7,
+};
+
+/** Sunset dust motes (game-dna weather-particles, dust kind): warm specks
+ * drifting in the floodlight over the whole ground, in two depths — most
+ * behind the players, a few faint ones in front. Pure function of the world
+ * clock, so a staged frame is always the same frame. */
+export const MOTES = {
+  count: 56,
+  /** How many of them draw in front of the players (the rest draw behind). */
+  front: 14,
+  /** Slow drift with the evening wind, px/s (back layer; front drifts faster). */
+  drift: 12,
+};
+
+/** Milestone toasts (game-dna toasts): top-right cards for a brace, a
+ * hat-trick and a comeback — one card per milestone, never per frame. */
+export const TOAST = {
+  hold: 2.8,
+  slide: 0.26,
+  fade: 0.3,
+  width: 300,
+};
+
+/** Bark bubbles (game-dna bark-bubbles): the scorer shouts on a goal, a
+ * receiver sometimes calls for the ball. Decided by their own seeded random,
+ * never the match random, so a bark can never change a result. */
+export const BARK = {
+  cooldown: 4,
+  callChance: 0.25,
+  shoutLife: 1.8,
+  callLife: 1.2,
+};
+
 /**
  * Difficulty, after Touchline's table: the dial only ever moves the opposition
  * (Azure Rovers). Home (Ember FC) always plays at ALLY_SKILL, so the player
