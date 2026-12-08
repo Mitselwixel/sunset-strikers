@@ -1,4 +1,3 @@
-// Input: held keys steer; one-shot presses queue as bit flags, taken once.
 
 export const ACTION_CONFIRM = 1;
 export const ACTION_PAUSE = 2;
@@ -22,14 +21,13 @@ const MOVE_KEYS = {
 export function createInput(canvas, toLogical) {
   const held = new Set();
   let actions = 0;
-  let pointer = null; // logical {x, y} or null
-  // Charge shot: holding shoot builds power over SHOT.chargeTime.
-  let chargeStart = 0; // hold start, 0 when not held
-  let shootCharge = SHOT.minCharge; // last released power, 0..1
-  let difficultyPick = null; // from 1/2/3
-  let menuKeys = []; // queued select-screen arrow edges
-  let digitPick = null; // select-screen 1..4
-  let clickPos = null; // last pointer-down, logical
+  let pointer = null;
+  let chargeStart = 0;
+  let shootCharge = SHOT.minCharge;
+  let difficultyPick = null;
+  let menuKeys = [];
+  let digitPick = null;
+  let clickPos = null;
 
   function chargePower() {
     if (!chargeStart) return 0;
@@ -47,7 +45,6 @@ export function createInput(canvas, toLogical) {
     if (MOVE_KEYS[e.code]) {
       if (down) {
         held.add(e.code);
-        // Arrow edges also steer the team-select screen (not a held direction).
         if (!e.repeat) {
           if (e.code === 'ArrowUp') menuKeys.push('up');
           else if (e.code === 'ArrowDown') menuKeys.push('down');
@@ -93,7 +90,7 @@ export function createInput(canvas, toLogical) {
   canvas.addEventListener('pointerdown', (e) => {
     trackPointer(e);
     clickPos = pointer ? { x: pointer.x, y: pointer.y } : null;
-    shootCharge = 0.5; // a click is a quick shot, not a charged one
+    shootCharge = 0.5;
     actions |= ACTION_CONFIRM | ACTION_SHOOT;
   });
 

@@ -1,4 +1,3 @@
-// ?shot scenes: simulate real AI matches until the needed frame occurs.
 
 import { PITCH, STEP, nextCupRound } from './config.js';
 import { SCREEN_OVER, SCREEN_PLAY, SCREEN_SELECT } from './render.js';
@@ -11,7 +10,6 @@ const CAREER_SHOT = {
   badges: ['first-win', 'clean-sheet', 'hat-trick', 'comeback', 'fair-play'],
 };
 
-// Simulate under `selection` until `until(state)`; true if found.
 function search(world, selection, until) {
   world.setSelection(selection);
   for (let match = 0; match < MAX_MATCHES; match += 1) {
@@ -25,10 +23,8 @@ function search(world, selection, until) {
   return false;
 }
 
-/** Stage the named screenshot scene. */
 export function stageShot(name, world) {
   if (name === 'play') {
-    // Dead-ball frame: referee, wall/penalty, xG and fouls.
     const selection = { team: 0, formation: 0, tactic: 0, time: 1, rain: 0, cupRound: 1 };
     const deadBall = (s) => s.phase === 'setpiece'
       && (s.setpiece?.kind === 'free-kick' || s.setpiece?.kind === 'penalty')
@@ -61,7 +57,6 @@ export function stageShot(name, world) {
     return { screen: SCREEN_PLAY, best: '' };
   }
   if (name === 'goal') {
-    // Home goal frozen mid-celebration.
     const selection = { team: 0, formation: 0, tactic: 0, time: 1, rain: 0, cupRound: 1 };
     search(world, selection, (s) => s.phase === 'goal' && s.scorer === 'home'
       && (s.players[s.scorerPlayer]?.y < 270 || s.players[s.scorerPlayer]?.y > 480));
@@ -71,7 +66,6 @@ export function stageShot(name, world) {
     return { screen: SCREEN_PLAY, best: '' };
   }
   if (name === 'end') {
-    // Home cup-final win with a rich Match Centre.
     const selection = { team: 0, formation: 0, tactic: 1, time: 1, rain: 0, cupRound: 2 };
     const richFinal = (s) => s.phase === 'over'
       && s.score.home > s.score.away
@@ -88,7 +82,6 @@ export function stageShot(name, world) {
       newBadges: ['cup-champion'],
     };
   }
-  // Menu: Solar Strikers picked for the semi-final, attract match behind.
   const selection = { team: 1, formation: 1, tactic: 0, time: 1, rain: 0, cupRound: 1 };
   world.setSelection(selection);
   world.reset();

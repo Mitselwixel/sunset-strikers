@@ -1,4 +1,3 @@
-// Seeded RNG (mulberry32): same seed, same match.
 
 export function createRandom(seed) {
   let a = seed | 0;

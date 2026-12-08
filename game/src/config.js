@@ -1,4 +1,3 @@
-// Tuning/colours; fixed 1280x720 logical pitch, renderer scales it.
 export const FIELD = { width: 1280, height: 720 };
 export const PITCH = { x: 70, y: 96, width: 1140, height: 556 };
 export const GOAL = { mouth: 150, depth: 30, post: 5 };

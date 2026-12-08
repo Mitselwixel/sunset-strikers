@@ -1,4 +1,3 @@
-// Rules/state only: 5-a-side physics, AI, restarts, fouls, analytics.
 
 import { ANALYTICS, BALL, BARK, CELEBRATION_SECONDS, CUP_ROUNDS, DIFFICULTY, FORMATION, FORMATIONS, FOUL, GOAL, MATCH_SECONDS, PITCH, PLAYER, SETPIECE, SHOT, STAMINA, TACKLE, TACTICS, TEAM, TEAMS, TIMES, TOAST, TRAIL } from './config.js';
 import { createRandom } from './random.js';
@@ -61,10 +60,8 @@ export function createWorld(random, options) {
     setpiece: null,
     pendingSet: null,
     referee: { x: PITCH.x + PITCH.width / 2, y: PITCH.y + PITCH.height / 2 + 110, card: null, cardUntil: 0 },
-    // Set-piece grace: taker ignored by trap/deflect briefly after restart.
     graceTaker: -1, graceTimer: 0,
     setpieceChain: 0, lastSetpieceClock: 999,
-    // Last 5 s of frames for render-only goal replay.
     replayBuf: [],
     replayFrame: null,
     replayIdx: 0,
@@ -173,7 +170,6 @@ export function createWorld(random, options) {
     state.momentum[bin] += team === 'home' ? value : -value;
   }
 
-  // xG from distance + angle subtended by goal.
   function expectedGoals(p) {
     const gx = attackX(p.team); const gy = goalCentreY();
     const a1 = Math.atan2(gy - GOAL.mouth / 2 - p.y, gx - p.x);
@@ -284,7 +280,6 @@ export function createWorld(random, options) {
     pushCommentary(`Kick-off! ${state.homeTeam.name} vs ${state.awayTeam.name} in the Sunset Cup ${state.cup.label}.`);
   }
 
-  // Commentary: deterministic (no random), so it can never change a result.
   function pushCommentary(text) {
     state.commentary = { text, born: state.time };
   }
@@ -302,7 +297,6 @@ export function createWorld(random, options) {
       return Math.atan2(gy + side * 48 - state.ball.y, gx - state.ball.x);
     }
     if (kind === 'throw-in' || kind === 'goal-kick') {
-      // Restart to the mate nearest midfield (balance-tested).
       const cx = PITCH.x + PITCH.width / 2;
       let best = null; let bestD = Infinity;
       for (let i = 0; i < state.players.length; i += 1) {
@@ -330,7 +324,6 @@ export function createWorld(random, options) {
     const { kind, team, x, y, foulBy = -1, card = null } = spec;
     const taker = nearestPlayer(team, x, y, kind === 'goal-kick' ? false : true);
     const takerIdx = state.players.indexOf(taker);
-    // Chained restarts reset shape to avoid deflection loops.
     state.setpieceChain = state.lastSetpieceClock - state.clock < 6 ? state.setpieceChain + 1 : 1;
     state.lastSetpieceClock = state.clock;
     const resetShape = state.setpieceChain >= 8;
@@ -345,7 +338,6 @@ export function createWorld(random, options) {
       p.vx = 0; p.vy = 0;
     }
     const b = state.ball;
-    // Taker behind ball, opposite aim, so restarts do not deflect off them.
     const aim = defaultSetAim(kind, team, takerIdx);
     b.x = x; b.y = y;
     taker.x = x - Math.cos(aim) * 34;
@@ -421,7 +413,6 @@ export function createWorld(random, options) {
       const charge = sp.kind === 'penalty' ? 0.72 : clamp(dist(state.ball.x, state.ball.y, gx, gy) / 520, 0.45, 0.85);
       ev = shootBall(taker, aimY, charge, sp.kind === 'penalty' ? 0.76 : expectedGoals(taker) * 0.65);
     } else if (sp.kind === 'throw-in' || sp.kind === 'free-kick') {
-      // Throw-in: soft, to a named receiver, so it can be taken (not deflect out).
       let receiver = -1; let bestScore = -Infinity;
       for (let i = 0; i < state.players.length; i += 1) {
         const mate = state.players[i];
@@ -445,7 +436,6 @@ export function createWorld(random, options) {
     return ev;
   }
 
-  /** Foul: penalty in box else free kick; reckless/box foul booked, 2nd = red. */
   function callFoul(offenderIdx, victimIdx, reckless = false) {
     if (state.phase !== 'play') return 0;
     const offender = state.players[offenderIdx];
@@ -647,7 +637,6 @@ export function createWorld(random, options) {
     if (!c || c.team === p.team) return 0;
     const b = state.ball;
     if (dist(p.x, p.y, b.x, b.y) >= PLAYER.radius + BALL.radius + TACKLE.range) return 0;
-    // Foul chance by angle: behind reckless, side risky, front usually fair.
     const behindDot = (p.x - c.x) * Math.cos(c.facing) + (p.y - c.y) * Math.sin(c.facing);
     const foulChance = behindDot < -8 ? FOUL.behind : behindDot > 8 ? FOUL.front : FOUL.side;
     if (random() < foulChance) return callFoul(state.players.indexOf(p), state.players.indexOf(c), behindDot < -8);
@@ -722,7 +711,6 @@ export function createWorld(random, options) {
     p.stats.xg += xg;
     state.shotMap.push({ team: p.team, player: state.players.indexOf(p), x: p.x, y: p.y, xg, onTarget: false, goal: false });
     addMomentum(p.team, 0.25 + xg * 1.4);
-    // A shot in flight: a goal, a save or a post counts it on target.
     state.shotFlight = {
       team: p.team, player: state.players.indexOf(p), born: state.time,
       xg, mapIndex: state.shotMap.length - 1, counted: false,
@@ -759,7 +747,6 @@ export function createWorld(random, options) {
     const gy = goalCentreY();
 
     if (p.role === 'GK') {
-      // Predictive keeper: intercept where the shot reaches the line.
       const skill = state.skill[p.team];
       const dBall = dist(p.x, p.y, b.x, b.y);
       if (dBall < 150 && Math.abs(b.y - gy) < GOAL.mouth) {
@@ -956,7 +943,6 @@ export function createWorld(random, options) {
     const pressSprint = p.role !== 'GK' && p.chase && dBall < 120 && Math.abs(p.x - myGoalX) > 150;
     const moving = Math.hypot(p.vx, p.vy) > 60;
     const staminaMul = staminaStep(p, dt, pressSprint, moving);
-    // Keeper pace is batch-tuned so Normal stays near 2.5–3.0 goals/match.
     const gkSlow = p.role === 'GK' ? 0.88 : 1;
     const speed = p.role === 'GK'
       ? PLAYER.speed * skill.speed * gkSlow * staminaMul
@@ -1002,7 +988,6 @@ export function createWorld(random, options) {
         const dot = b.vx * nx + b.vy * ny;
         if (dot < 0) {
           b.vx -= 2 * dot * nx; b.vy -= 2 * dot * ny; b.vx *= 0.7; b.vy *= 0.7;
-          // A shot that rattles the woodwork was on target.
           if (state.shotFlight) {
             markShotOnTarget();
             pushCommentary('Off the post! So close!');
@@ -1068,7 +1053,6 @@ export function createWorld(random, options) {
       return events;
     }
     if (state.phase === 'replay') {
-      // Render-only: the world is frozen, the buffer plays back frame by frame.
       state.replayTimer -= dt;
       state.replayIdx += 1;
       state.replayFrame = state.replayBuf[Math.min(state.replayIdx, state.replayBuf.length - 1)] || null;
@@ -1141,7 +1125,6 @@ export function createWorld(random, options) {
       for (let pi = 0; pi < state.players.length; pi += 1) {
         const p = state.players[pi];
         if (p.sentOff) continue;
-        // Grace: taker cannot trap/deflect the restart.
         if (pi === state.graceTaker) continue;
         const d = dist(p.x, p.y, b.x, b.y);
         if (d < PLAYER.radius + BALL.radius + 2) {
@@ -1189,7 +1172,6 @@ export function createWorld(random, options) {
           state.lastTouchPlayer = pi;
           if (p.role === 'GK') {
             events |= EVENT_SAVE;
-            // A shot the keeper had to stop was on target.
             if (state.shotFlight && state.shotFlight.team !== p.team) {
               markShotOnTarget();
               state.stats.saves[p.team] += 1;
@@ -1278,7 +1260,6 @@ export function createWorld(random, options) {
         const point = state.shotMap[shotRef.mapIndex];
         if (point) point.onTarget = true;
       }
-      // Keep goals <= on target <= shots in Match Centre.
       if (state.stats.shotsOnTarget[goalTeam] <= state.score[goalTeam]) {
         state.stats.shotsOnTarget[goalTeam] += 1;
         scorer.stats.onTarget += 1;

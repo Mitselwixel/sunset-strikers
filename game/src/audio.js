@@ -1,4 +1,3 @@
-// WebAudio SFX, no files; created only after first user gesture.
 
 export function createAudio() {
   let ctx = null;

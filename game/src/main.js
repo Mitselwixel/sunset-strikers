@@ -1,5 +1,3 @@
-// Boot/loop: fixed 1/60 steps; title is attract mode.
-// ?seed=N fixes match; ?shot=menu|play|goal|end stages a scene, sets __shotReady.
 import { BADGES, BEST_KEY, CAREER_KEY, CUP_KEY, CUP_ROUNDS, DIFFICULTY, FEEL, FORMATIONS, STEP, TACTICS, TEAMS, TIMES, WEATHERS, applyCareerResult, nextCupRound, normalizeCareer } from './config.js';
 import { createRandom } from './random.js';
 import { createWorld, EVENT_FOUL, EVENT_GOAL, EVENT_KICK, EVENT_OVER, EVENT_SAVE, EVENT_WHISTLE } from './world.js';
@@ -8,7 +6,7 @@ import { createAudio } from './audio.js';
 import { createRenderer, SCREEN_OVER, SCREEN_PAUSED, SCREEN_PLAY, SCREEN_SELECT, SCREEN_TITLE } from './render.js';
 import { stageShot } from './shots.js';
 
-const MAX_FRAME = 0.25; // longer stalls (hidden tab) are dropped
+const MAX_FRAME = 0.25;
 const SELECT_FIELDS = ['team', 'formation', 'tactic', 'time', 'rain'];
 const params = new URLSearchParams(window.location.search);
 const shot = params.get('shot');
@@ -173,7 +171,7 @@ function runGame() {
         world.setDifficulty(diff);
         announce(`Difficulty ${DIFFICULTY[diff].label}. The cup opposition plays ${diff === 'easy' ? 'slower and softer' : diff === 'hard' ? 'faster and sharper' : 'at full pace'}.`);
       }
-      input.takeDigit(); // drain a stray 1..4 so it never fires as a team pick later
+      input.takeDigit();
     }
     if (actions & ACTION_MUTE) {
       const muted = audio.toggleMute();
@@ -185,7 +183,6 @@ function runGame() {
         actions &= ~(ACTION_SHOOT | ACTION_PASS | ACTION_THROUGH | ACTION_SWITCH);
       }
     } else if (screen === SCREEN_SELECT) {
-      // Clicks hit-test the cards first; a click never also confirms a row.
       const click = input.takeClick();
       if (click) {
         const hit = renderer.hitSelect(click.x, click.y);
@@ -226,7 +223,6 @@ function runGame() {
         actions &= ~(ACTION_SHOOT | ACTION_PASS | ACTION_THROUGH | ACTION_SWITCH);
       }
     } else if (screen === SCREEN_PLAY) {
-      // Any confirm/shoot/pass skips the replay.
       if (world.state.phase === 'replay' && (actions & (ACTION_CONFIRM | ACTION_SHOOT | ACTION_PASS | ACTION_THROUGH))) {
         world.skipReplay();
         actions &= ~(ACTION_CONFIRM | ACTION_SHOOT | ACTION_PASS | ACTION_THROUGH | ACTION_SWITCH);
@@ -277,7 +273,6 @@ function runGame() {
     } else {
       accumulator = 0;
     }
-    // Replay paints the buffered frame, not the frozen world.
     const st = world.state;
     const view = st.phase === 'replay' && st.replayFrame
       ? { ...st, players: st.replayFrame.players, referee: st.replayFrame.referee, ball: st.replayFrame.ball, score: st.replayFrame.score, shots: st.replayFrame.shots, clock: st.replayFrame.clock, trail: [] }
@@ -285,7 +280,6 @@ function runGame() {
     renderer.draw(view, screen, best, { charge: input.charge(), difficulty, select: selection, cupResult, career, newBadges });
   }
 
-  // Leaving the tab pauses a running game rather than letting the clock run unseen.
   document.addEventListener('visibilitychange', () => {
     if (document.hidden && screen === SCREEN_PLAY) {
       screen = SCREEN_PAUSED;
