@@ -64,6 +64,11 @@ export function createAudio() {
     toggleMute() { muted = !muted; return muted; },
     isMuted() { return muted; },
     kick() { tone(140, 0.12, 'sine', 0.5, 55); noise(0.06, 0.12, 900); },
+    foul() {
+      tone(2350, 0.16, 'square', 0.09);
+      tone(2480, 0.16, 'square', 0.06);
+      noise(0.7, 0.16, 520, 380);
+    },
     bounce() { tone(320, 0.05, 'triangle', 0.12, 200); },
     whistle(fullTime) {
       tone(2350, 0.22, 'square', 0.1);

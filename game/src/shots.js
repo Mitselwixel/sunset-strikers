@@ -1,5 +1,4 @@
-// ?shot scenes: simulate real AI matches until the needed frame occurs;
-// never hand-placed, same seed gives same frame.
+// ?shot scenes: simulate real AI matches until the needed frame occurs.
 
 import { PITCH, STEP, nextCupRound } from './config.js';
 import { SCREEN_OVER, SCREEN_PLAY, SCREEN_SELECT } from './render.js';
@@ -22,15 +21,21 @@ function search(world, selection, until) {
   return false;
 }
 
-/**
- * Set `world` to the named scene (menu, play, goal or end; any other name is
- * menu) and return the screen to draw over it and the best result to show.
- */
+/** Stage the named screenshot scene. */
 export function stageShot(name, world) {
   if (name === 'play') {
-    // Sunset semi-final, home side attacking: the frame must show the cup
-    // stage, live xG/momentum and a chance being made in the final third.
+    // Dead-ball frame: referee, wall/penalty, xG and fouls.
     const selection = { team: 0, formation: 0, tactic: 0, time: 1, rain: 0, cupRound: 1 };
+    const deadBall = (s) => s.phase === 'setpiece'
+      && (s.setpiece?.kind === 'free-kick' || s.setpiece?.kind === 'penalty')
+      && s.setpiece.team === 'home'
+      && s.clock < 100 && s.clock > 25
+      && s.ball.x > PITCH.x + PITCH.width * 0.60
+      && s.ball.x < PITCH.x + PITCH.width * 0.92
+      && s.shots.home + s.shots.away >= 2
+      && s.stats.possession.home >= 1.5 && s.stats.possession.away >= 1.5
+      && s.stats.fouls.home + s.stats.fouls.away >= 1;
+    if (search(world, selection, deadBall)) return { screen: SCREEN_PLAY, best: '' };
     const attacking = (s) => s.phase === 'play'
       && s.clock < 88 && s.clock > 28
       && s.ball.x > PITCH.x + PITCH.width * 0.68
@@ -49,8 +54,7 @@ export function stageShot(name, world) {
     return { screen: SCREEN_PLAY, best: '' };
   }
   if (name === 'goal') {
-    // A home goal in the semi-final, frozen mid-celebration so the named
-    // scorer banner is fully in.
+    // Home goal frozen mid-celebration.
     const selection = { team: 0, formation: 0, tactic: 0, time: 1, rain: 0, cupRound: 1 };
     search(world, selection, (s) => s.phase === 'goal' && s.scorer === 'home');
     for (let i = 0; i < Math.floor(0.8 / STEP) && world.state.phase === 'goal'; i += 1) {
@@ -59,8 +63,7 @@ export function stageShot(name, world) {
     return { screen: SCREEN_PLAY, best: '' };
   }
   if (name === 'end') {
-    // A cup final the home side wins, with a real Match Centre behind it:
-    // at least three goals in the match and shots from both teams.
+    // Home cup-final win with a rich Match Centre.
     const selection = { team: 0, formation: 0, tactic: 1, time: 1, rain: 0, cupRound: 2 };
     const richFinal = (s) => s.phase === 'over'
       && s.score.home > s.score.away

@@ -29,13 +29,15 @@ opposition — reaction time, pressing, finishing, keeper prediction.
 
 On the pitch: charge shots and bend them, slip through balls into space,
 switch player, tackle, sprint on a stamina meter, and take real restarts —
-throw-ins, corners and goal kicks with an aim arrow. Goals bring confetti, a
+throw-ins, corners and goal kicks with an aim arrow. A referee shadows play:
+rough lunges are whistled as fouls, with defensive walls at free kicks,
+penalties from the spot, yellow/red cards and sendings-off. Goals bring confetti, a
 named-scorer banner, crowd eruption and a render-only replay. The live HUD
-tracks shots, expected goals (xG), possession, momentum and stamina, with a
+tracks shots, expected goals (xG), fouls, possession, momentum and stamina, with a
 commentary ticker calling the big moments by player name. Full time opens the
 **Match Centre**: named scorers with their xG, man of the match, a momentum
 graph, stat bars (shots, on target, xG, possession, pass accuracy, passes,
-tackles, saves) and a shot map — every number counted from the match just
+tackles, fouls/cards, saves) and a shot map — every number counted from the match just
 played.
 
 ## Play

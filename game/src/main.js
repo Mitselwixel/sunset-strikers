@@ -2,7 +2,7 @@
 // ?seed=N fixes match; ?shot=menu|play|goal|end stages a scene, sets __shotReady.
 import { BEST_KEY, CUP_KEY, CUP_ROUNDS, DIFFICULTY, FEEL, FORMATIONS, STEP, TACTICS, TEAMS, TIMES, WEATHERS, nextCupRound } from './config.js';
 import { createRandom } from './random.js';
-import { createWorld, EVENT_GOAL, EVENT_KICK, EVENT_OVER, EVENT_SAVE, EVENT_WHISTLE } from './world.js';
+import { createWorld, EVENT_FOUL, EVENT_GOAL, EVENT_KICK, EVENT_OVER, EVENT_SAVE, EVENT_WHISTLE } from './world.js';
 import { ACTION_CONFIRM, ACTION_MUTE, ACTION_PASS, ACTION_PAUSE, ACTION_SHOOT, ACTION_SWITCH, ACTION_TACKLE, ACTION_THROUGH, createInput } from './input.js';
 import { createAudio } from './audio.js';
 import { createRenderer, SCREEN_OVER, SCREEN_PAUSED, SCREEN_PLAY, SCREEN_SELECT, SCREEN_TITLE } from './render.js';
@@ -71,8 +71,7 @@ function runGame() {
   const selection = { team: 0, formation: 0, tactic: 1, time: 1, rain: 0, row: 0, cupRound: readCup() };
   let cupResult = null;
   world.setSelection(selection);
-  // Hit-stop (game-dna): the world freezes briefly on a hard kick and longer
-  // on a goal, so the impact lands before play resumes.
+  // Hit-stop on hard kicks/goals.
   let hitStop = 0;
 
   // Screen readers (and anyone watching the page's text) hear the screen changes and goals.
@@ -119,6 +118,10 @@ function runGame() {
       renderer.shake(FEEL.shakeShot);
     }
     if (events & EVENT_SAVE) audio.bounce();
+    if (events & EVENT_FOUL) {
+      audio.foul();
+      announce(world.state.commentary.text);
+    }
     if (events & EVENT_GOAL) {
       audio.cheer();
       hitStop = Math.max(hitStop, FEEL.hitStopGoal);
@@ -145,8 +148,7 @@ function runGame() {
     accumulator += frameDt;
     // One-shot actions are consumed here, once per frame, before the world steps.
     let actions = input.takeActions();
-    // Difficulty (1/2/3) only moves the opposition, and only on the title
-    // screen — on the select screen the same keys pick a team.
+    // Difficulty keys work on title only.
     if (screen === SCREEN_TITLE) {
       const diff = input.takeDifficulty();
       if (diff && diff !== difficulty) {
@@ -221,9 +223,7 @@ function runGame() {
         input.takeMenu();
       }
     } else if (screen === SCREEN_PLAY) {
-      // A goal replay is render-only: any confirm/shoot/pass skips it and the
-      // conceding team kicks off. The click that skips is consumed here, so it
-      // never also fires a shot.
+      // Any confirm/shoot/pass skips the replay.
       if (world.state.phase === 'replay' && (actions & (ACTION_CONFIRM | ACTION_SHOOT | ACTION_PASS | ACTION_THROUGH))) {
         world.skipReplay();
         actions &= ~(ACTION_CONFIRM | ACTION_SHOOT | ACTION_PASS | ACTION_THROUGH | ACTION_SWITCH);
@@ -270,11 +270,10 @@ function runGame() {
     } else {
       accumulator = 0;
     }
-    // During a goal replay the renderer paints the position-buffer frame, not
-    // the live (frozen) world — render-only, the world does not change.
+    // Replay paints the buffered frame, not the frozen world.
     const st = world.state;
     const view = st.phase === 'replay' && st.replayFrame
-      ? { ...st, players: st.replayFrame.players, ball: st.replayFrame.ball, score: st.replayFrame.score, shots: st.replayFrame.shots, clock: st.replayFrame.clock, trail: [] }
+      ? { ...st, players: st.replayFrame.players, referee: st.replayFrame.referee, ball: st.replayFrame.ball, score: st.replayFrame.score, shots: st.replayFrame.shots, clock: st.replayFrame.clock, trail: [] }
       : st;
     renderer.draw(view, screen, best, { charge: input.charge(), difficulty, select: selection, cupResult });
   }

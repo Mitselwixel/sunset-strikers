@@ -20,7 +20,7 @@ const { createWorld } = await import(pathToFileURL(worldPath).href);
 const STEP = 1 / 60;
 const MAX_STEPS = 24000; // 400 s of simulated time, far past a 120 s match
 
-const totals = { home: 0, away: 0, shotsHome: 0, shotsAway: 0, withGoal: 0 };
+const totals = { home: 0, away: 0, shotsHome: 0, shotsAway: 0, withGoal: 0, fouls: 0, cards: 0 };
 let homeWin = 0; let draw = 0; let awayWin = 0;
 
 for (let m = 0; m < matches; m += 1) {
@@ -34,6 +34,8 @@ for (let m = 0; m < matches; m += 1) {
   const s = world.state.score;
   totals.home += s.home; totals.away += s.away;
   totals.shotsHome += world.state.shots.home; totals.shotsAway += world.state.shots.away;
+  totals.fouls += (world.state.stats.fouls?.home || 0) + (world.state.stats.fouls?.away || 0);
+  totals.cards += (world.state.stats.cards?.home || 0) + (world.state.stats.cards?.away || 0);
   if (s.home + s.away > 0) totals.withGoal += 1;
   if (s.home > s.away) homeWin += 1;
   else if (s.home < s.away) awayWin += 1;
@@ -49,6 +51,8 @@ const out = {
   totalGoalsPerMatch: +((totals.home + totals.away) / matches).toFixed(2),
   homeShotsPerMatch: +(totals.shotsHome / matches).toFixed(1),
   awayShotsPerMatch: +(totals.shotsAway / matches).toFixed(1),
+  foulsPerMatch: +(totals.fouls / matches).toFixed(2),
+  cardsPerMatch: +(totals.cards / matches).toFixed(2),
   homeWin, draw, awayWin,
   pctMatchesWithGoal: Math.round((totals.withGoal / matches) * 100),
 };

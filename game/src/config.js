@@ -42,7 +42,7 @@ export const TACKLE = {
   stumbleTime: 0.45,
   stumbleSlow: 0.55,
   stealPop: 430,
-  stealChance: 0.45,
+  stealChance: 0.52,
 };
 
 export const STAMINA = {
@@ -62,6 +62,9 @@ export const SETPIECE = {
   aiWait: 0.8,
   lift: 120,
 };
+
+// Referee: rough lunges are whistled, most often from behind.
+export const FOUL = { behind: 0.42, side: 0.25, front: 0.1, wall: 92 };
 
 export const VENUES = {
   day: {
