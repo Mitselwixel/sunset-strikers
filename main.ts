@@ -1,8 +1,12 @@
 // Sunset Strikers — a 5-a-side arcade soccer game for the make.fun
-// "Best Soccer Game" bounty (best-soccer-game-20261207-1600): Ember FC vs Azure
-// Rovers, two-minute matches under floodlights, real ball physics, an AI side
-// that dribbles, passes and shoots, keepers who rush out, goal celebrations and
-// a full-time whistle with a result screen. The game is this directory's game/
+// "Best Soccer Game" bounty (best-soccer-game-20261207-1600). Win the Sunset
+// Cup: quarter-final, semi-final and final against named opponents, with the
+// cup stage saved between visits. Pick from four rated teams with named
+// squads, three formations, three tactics and a venue (day/sunset/night,
+// clear/rain); two-minute matches with real ball physics, set pieces,
+// stamina, through balls, player switching, goal replays, a live xG/momentum
+// HUD and a full-time Match Centre (named scorers, man of the match, momentum
+// graph, stat bars, shot map). The game is this directory's game/ folder,
 // folder, plain static files a desktop browser loads offline (game/index.html and
 // its ES modules, no library and no network request), and this program hands it
 // in: it copies game/ and screenshots/ from beside this file to /output and writes
