@@ -179,26 +179,26 @@ export function createRenderer(canvas) {
 
   function drawCareerStrip(raw, x, y, w) {
     const c = normalizeCareer(raw);
-    fill('rgba(255,209,102,0.10)');
-    roundRect(x, y, w, 30, 9); ctx.fill();
-    stroke('rgba(255,209,102,0.45)'); lw(1); ctx.stroke();
+    fill('#ffd1661a');
+    roundRect(x, y, w, 36, 9); ctx.fill();
+    stroke('#ffd16673'); lw(1); ctx.stroke();
     align('left');
     fill(PALETTE.banner); font(13, 1);
-    text('CAREER CABINET', x + 14, y + 16);
+    text('CAREER CABINET', x + 14, y + 19);
     fill(PALETTE.text); font(14, 1);
     text(c.matches
       ? `${c.matches} played · ${c.wins}W ${c.draws}D ${c.losses}L · ${c.gf}–${c.ga} goals · ${c.cups} cup${c.cups === 1 ? '' : 's'} · ${c.cleanSheets} clean sheets`
-      : 'Your first cup run starts here — badges are saved between visits', x + 150, y + 16);
+      : 'First cup run — badges saved between visits', x + 150, y + 19);
     BADGES.forEach((badge, i) => {
-      const bx = x + w - 288 + i * 50;
+      const bx = x + w - 320 + i * 56;
       const owned = c.badges.includes(badge.id);
-      fill(owned ? '#ffd166' : 'rgba(255,255,255,0.14)');
-      disc(bx, y + 10, 9);
+      fill(owned ? '#ffd166' : '#ffffff24');
+      disc(bx, y + 11, 10);
       fill(owned ? '#1c2430' : PALETTE.muted);
       font(10, 1); align('center');
-      text(badge.mark, bx, y + 11);
-      fill(owned ? PALETTE.banner : PALETTE.muted); font(7.5, 1);
-      text(badge.label.toUpperCase().replace('CHAMPION', 'CHAMP'), bx, y + 24);
+      text(badge.mark, bx, y + 12);
+      fill(owned ? PALETTE.banner : PALETTE.muted); font(8.5, 1);
+      text(badge.label.toUpperCase().replace('CHAMPION', 'CHAMP'), bx, y + 29);
     });
     align('left');
   }
@@ -277,8 +277,8 @@ export function createRenderer(canvas) {
     const boards = ['SUNSET', 'EMBER', 'SOLAR', 'HARBOUR', 'CINDER', 'AZURE'];
     font(10, 1); align('center');
     for (let i = 0; i < 6; i += 1) {
-      const bw = (PITCH.width - 300) / 6;
-      const x = PITCH.x + 150 + i * bw;
+      const bw = (PITCH.width - 480) / 6;
+      const x = PITCH.x + 240 + i * bw;
       const y = PITCH.y + PITCH.height + 3;
       fill(i % 2 ? '#10251a' : '#173b28');
       roundRect(x, y, bw - 3, 12, 3); ctx.fill();
@@ -778,20 +778,24 @@ export function createRenderer(canvas) {
     const w = 560; const h = 56;
     const x = (FIELD.width - w) / 2; const y = 10;
     panel(x, y, w, h, 12);
+    fill('#ff5a3c'); disc(x + 20, y + 13, 4); font(11, 1); align('left'); text('LIVE', x + 28, y + 13);
     fill(PALETTE.banner);
     font(11, 1);
     align('center');
     text(`SUNSET CUP · ${state.cup ? state.cup.label.toUpperCase() : 'QUARTER-FINAL'}`, x + w / 2, y + 13);
+    const hm = teamOf(state, 'home'); const aw = teamOf(state, 'away');
     font(25, 1);
-    fill(teamOf(state, 'home').colour);
+    fill(hm.colour);
     align('right');
-    text(teamOf(state, 'home').short, x + 150, y + 38);
+    text(hm.short, x + 150, y + 38);
     fill(PALETTE.text);
     align('center');
     text(`${state.score.home}  –  ${state.score.away}`, x + w / 2, y + 38);
-    fill(teamOf(state, 'away').colour);
+    fill(aw.colour);
     align('left');
-    text(teamOf(state, 'away').short, x + w - 150, y + 38);
+    text(aw.short, x + w - 150, y + 38);
+    fill(hm.colour); rect(x + 70, y + 48, 80, 3);
+    fill(aw.colour); rect(x + w - 150, y + 48, 80, 3);
     if (state.phase !== 'over') {
       fill('rgba(10, 26, 18, 0.88)');
       roundRect(x + w / 2 - 54, y + h + 6, 108, 28, 14);
@@ -913,7 +917,7 @@ export function createRenderer(canvas) {
     ctx.save();
     ctx.globalAlpha = Math.max(0, fade);
     ctx.translate(-slide, 0);
-    fill('rgba(8, 20, 13, 0.96)');
+    fill('#08140df5');
     roundRect(16, 682, 1248, 24, 8);
     ctx.fill();
     fill(PALETTE.banner);
@@ -962,7 +966,7 @@ export function createRenderer(canvas) {
     }
     const w = 1000; const h = 648;
     const x = (FIELD.width - w) / 2; const y = 36;
-    panel(x, y, w, h, 14, 'rgba(8, 20, 13, 0.97)', PALETTE.banner);
+    panel(x, y, w, h, 14, '#08140df7', PALETTE.banner);
     align('center');
     fill(PALETTE.banner);
     font(36, 1);
@@ -1134,7 +1138,7 @@ export function createRenderer(canvas) {
     fill(away.colour);
     text(`● ${away.name}`, mapX, mapY + mapH + 78);
 
-    drawCareerStrip(career, x + 36, y + 596, w - 72);
+    drawCareerStrip(career, x + 36, y + 594, w - 72);
     if (newBadges?.length) {
       fill('#1c2430');
       roundRect(FIELD.width / 2 - 190, y + 574, 380, 20, 10); ctx.fill();
@@ -1148,12 +1152,12 @@ export function createRenderer(canvas) {
     text(cupResult?.champion ? 'Press Enter to start a new cup'
       : cupResult?.outcome === 'advanced' ? 'Press Enter for the next cup tie'
         : cupResult?.outcome === 'draw' ? 'Press Enter to replay the tie'
-          : 'Press Enter to restart the cup', FIELD.width / 2, y + h - 14);
+          : 'Press Enter to restart the cup', FIELD.width / 2, y + h - 9);
     if (best) {
       fill(PALETTE.muted);
       font(14);
       align('right');
-      text(`Best home win: ${best}`, x + w - 24, y + h - 14);
+      text(`Best home win: ${best}`, x + w - 24, y + h - 9);
     }
   }
 
@@ -1174,10 +1178,10 @@ export function createRenderer(canvas) {
   function drawSelect(state, sel, career) {
     const pick = sel || { team: 0, formation: 0, tactic: 1, row: 0 };
     selectRegions.length = 0;
-    fill('rgba(8, 20, 13, 0.72)');
+    fill('#08140db8');
     rect(0, 0, FIELD.width, FIELD.height);
     const px = 80; const py = 28; const pw = 1120; const ph = 664;
-    panel(px, py, pw, ph, 16, 'rgba(8, 20, 13, 0.94)');
+    panel(px, py, pw, ph, 16, '#08140df0');
     align('center');
     ctx.textBaseline = 'middle';
     fill(PALETTE.banner);
@@ -1353,7 +1357,7 @@ export function createRenderer(canvas) {
     align('left');
     text(`${TIMES[timeIdx].label} · ${WEATHERS[rainIdx].label}`, 716, venY + 12);
 
-    drawCareerStrip(career, 104, py + 542, 1072);
+    drawCareerStrip(career, 104, py + 538, 1072);
     const kbX = (FIELD.width - 320) / 2; const kbY = py + 578; const kbW = 320; const kbH = 42;
     fill(pick.row === 5 ? '#ffd166' : '#e8b64c');
     roundRect(kbX, kbY, kbW, kbH, 12);
@@ -1372,7 +1376,7 @@ export function createRenderer(canvas) {
 
     fill(PALETTE.muted);
     font(15);
-    text(`Difficulty: ${DIFFICULTY[state.difficulty].label} — change it on the title screen (1 / 2 / 3)`, FIELD.width / 2, py + 634);
+    text(`Difficulty: ${DIFFICULTY[state.difficulty].label} — title screen 1 / 2 / 3`, FIELD.width / 2, py + 634);
     fill(PALETTE.text);
     font(15);
     text('↑ ↓ choose a row  ·  ← → change  ·  Enter confirm  ·  or click', FIELD.width / 2, py + 652);
@@ -1491,12 +1495,12 @@ export function createRenderer(canvas) {
     }
 
     if (screen === SCREEN_TITLE) {
-      fill('rgba(8, 20, 13, 0.72)');
+      fill('#08140db8');
       rect(0, 0, FIELD.width, FIELD.height);
       const sun = ctx.createRadialGradient(FIELD.width / 2, 108, 6, FIELD.width / 2, 108, 210);
-      sun.addColorStop(0, 'rgba(255, 170, 70, 0.9)');
-      sun.addColorStop(0.4, 'rgba(255, 122, 61, 0.32)');
-      sun.addColorStop(1, 'rgba(255, 122, 61, 0)');
+      sun.addColorStop(0, '#ffaa46e6');
+      sun.addColorStop(0.4, '#ff7a3d52');
+      sun.addColorStop(1, '#ff7a3d00');
       fill(sun);
       rect(0, 0, FIELD.width, FIELD.height);
       fill('#ffb347');
@@ -1547,9 +1551,9 @@ export function createRenderer(canvas) {
     if (state.phase === 'setpiece' && state.setpiece && screen === SCREEN_PLAY) {
       const sp = state.setpiece;
       const team = teamOf(state, sp.team);
-      fill('rgba(8, 20, 13, 0.16)');
+      fill('#08140d29');
       rect(0, 0, FIELD.width, FIELD.height);
-      fill('rgba(8, 20, 13, 0.86)');
+      fill('#08140ddb');
       roundRect(230, 584, 820, 66, 14); ctx.fill();
       stroke(team.colour); lw(2); ctx.stroke();
       align('center');
@@ -1590,7 +1594,7 @@ export function createRenderer(canvas) {
       const exit = Math.min(1, (1 - progress) / 0.1);
       const alpha = Math.min(enter, exit);
       const slideX = (1 - enter) * -520;
-      fill('rgba(8, 20, 13, 0.28)');
+      fill('#08140d47');
       rect(0, 0, FIELD.width, FIELD.height);
       const confetti = ['#ffd166', '#ff6b35', '#37b6a8', '#f4f6f8', scorerTeam.colour];
       for (let i = 0; i < 150; i += 1) {

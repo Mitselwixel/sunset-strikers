@@ -213,7 +213,7 @@ function runGame() {
       }
       if (actions & ACTION_PAUSE) {
         screen = SCREEN_TITLE;
-        announce('Sunset Strikers. Press 1, 2 or 3 for difficulty, Enter or click to pick your team.');
+        announce('Sunset Strikers. 1/2/3 difficulty, Enter picks team.');
       } else if (actions & ACTION_CONFIRM) {
         if (selection.row === 5) startGame();
         else selection.row += 1;
@@ -290,7 +290,7 @@ function runGame() {
     }
   });
 
-  announce('Sunset Strikers. Press 1, 2 or 3 for difficulty, Enter or click to pick your team.');
+  announce('Sunset Strikers. 1/2/3 difficulty, Enter picks team.');
   requestAnimationFrame(frame);
 }
 
