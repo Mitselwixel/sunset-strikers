@@ -38,9 +38,11 @@ board; the opposition substitutes too). Take real restarts —
 throw-ins, corners and goal kicks with an aim arrow. A referee shadows play:
 rough lunges are whistled as fouls, with defensive walls at free kicks,
 penalties from the spot, yellow/red cards and sendings-off. Goals bring confetti, a
-named-scorer banner, crowd eruption and a render-only replay. A subtle
-broadcast camera follows the ball, carrier nameplates identify the danger man,
-and a synthesised crowd bed runs under whistles, card stings and save reactions.
+named-scorer banner, crowd eruption and a render-only replay. A broadcast
+camera tracks the ball and pushes in for dead balls, goals and replays, while
+a live radar minimap keeps every player in view; carrier nameplates identify
+the danger man, and a synthesised crowd bed runs under whistles, card stings
+and save reactions.
 The live HUD
 tracks shots, expected goals (xG), fouls, possession, momentum, win probability
 and stamina, with a
