@@ -295,7 +295,7 @@ export function createWorld(random, options) {
   function skipReplay() { if (state.phase === 'replay') resumeAfterGoal(); }
   function recordReplayFrame() {
     const buf = state.replayBuf; buf.push({
-      players: state.players.map((p) => ({ x: p.x, y: p.y, vx: p.vx, vy: p.vy, facing: p.facing, team: p.team, num: p.num, shirt: p.shirt, role: p.role, crouch: p.crouch || 0, stamina: p.stamina, name: p.name, booked: p.booked, sentOff: p.sentOff })),
+      players:state.players.map((p)=>({x:p.x,y:p.y,vx:p.vx,vy:p.vy,facing:p.facing,team:p.team,num:p.num,shirt:p.shirt,role:p.role,crouch:p.crouch||0,stamina:p.stamina,name:p.name,booked:p.booked,sentOff:p.sentOff})),
       referee: { ...state.referee }, ball: { x: state.ball.x, y: state.ball.y, z: state.ball.z, vx: state.ball.vx, vy: state.ball.vy },
       score: { home: state.score.home, away: state.score.away }, shots: { home: state.shots.home, away: state.shots.away },
       stats: { xg: { ...state.stats.xg }, fouls: { ...state.stats.fouls }, possession: { ...state.stats.possession } },
@@ -489,7 +489,7 @@ export function createWorld(random, options) {
       else {
         const speed = Math.hypot(b.vx, b.vy); let ty;
         if (speed > 220 && Math.sign(b.vx) === (p.team === 'home' ? -1 : 1)) {
-          const t = (myGoalX - b.x) / b.vx; ty = (t > 0 && t < 1.5) ? b.y + b.vy * t * (0.18 + skill.gkPredict) : b.y + b.vy * skill.gkPredict;
+          const t=(myGoalX-b.x)/b.vx;ty=(t>0&&t<1.5)?b.y+b.vy*t*(0.18+skill.gkPredict):b.y+b.vy*skill.gkPredict;
         } else ty = b.y + b.vy * skill.gkPredict;
         p.tx = myGoalX + (p.team === 'home' ? 34 : -34);
         p.ty = clamp(ty, gy - GOAL.mouth / 2 + 10, gy + GOAL.mouth / 2 - 10); p.wantKick = null;
@@ -504,7 +504,7 @@ export function createWorld(random, options) {
           if (opp.team !== p.team && !opp.sentOff) nearestOpp = Math.min(nearestOpp, dist(p.x, p.y, opp.x, opp.y));
         }
         if (dGoal < skill.shootRange * tac.rangeMul && random() < tac.shootP) { p.wantKick = 'shoot'; p.tx = oppGoalX; p.ty = gy; }
-        else if (dGoal < 700 && nearestOpp > 36 && nearestOpp < 90 && p.skillCd <= 0 && p.stamina >= SKILL.stamina && random() < 0.24) { p.wantKick = 'skill'; p.tx = oppGoalX; p.ty = gy; }
+        else if (dGoal < 700 && nearestOpp > 36 && nearestOpp < 90 && p.skillCd <= 0 && p.stamina >= SKILL.stamina && random() < 0.16) { p.wantKick = 'skill'; p.tx = oppGoalX; p.ty = gy; }
         else if (nearestOpp < 70 && random() < 0.7) { p.wantKick = 'pass'; p.tx = oppGoalX; p.ty = gy; }
         else { p.wantKick = null; p.tx = oppGoalX; p.ty = gy + (random() - 0.5) * 160; }
       } else {
@@ -645,7 +645,7 @@ export function createWorld(random, options) {
 
   function stepBall(dt) {
     const b = state.ball; b.x += b.vx * dt; b.y += b.vy * dt;
-    const airborne = b.z > 0; const damp = Math.exp(-(airborne ? BALL.airFriction : BALL.groundFriction) * dt);
+    const airborne=b.z>0;const damp=Math.exp(-(airborne?BALL.airFriction:BALL.groundFriction*(state.venue.rain?0.72:1))*dt);
     b.vx *= damp; b.vy *= damp;
     if (Math.abs(b.spin) > 0.05) {
       const ax = -b.vy * b.spin * BALL.magnus; const ay = b.vx * b.spin * BALL.magnus;
@@ -783,7 +783,7 @@ export function createWorld(random, options) {
               if (state.passChain.team === p.team) state.passChain.n += 1;
               else { state.passChain.team = p.team; state.passChain.n = 1; }
               if (state.passChain.n === 3) {
-                pushCommentary(`Crisp passing from ${teamInfo(state, p.team).name}!`); state.passChain.n = 0;
+                pushCommentary(`Crisp passing from ${teamInfo(state,p.team).name}!`);state.passChain.n=0;p.stamina=Math.min(STAMINA.max,p.stamina+8);addMomentum(p.team,0.18);
               }
             } else if (state.passFlight) { state.passChain.team = null; state.passChain.n = 0; }
             state.passFlight = null; state.shotFlight = null; if (p.team === 'home' && p.role !== 'GK') selectControlled();
@@ -794,7 +794,7 @@ export function createWorld(random, options) {
           }
           const nx = (b.x - p.x) / (d || 1); const ny = (b.y - p.y) / (d || 1);
           b.x = p.x + nx * (PLAYER.radius + BALL.radius + 2); b.y = p.y + ny * (PLAYER.radius + BALL.radius + 2);
-          const dot = b.vx * nx + b.vy * ny; if (dot < 0) { b.vx -= 1.6 * dot * nx; b.vy -= 1.6 * dot * ny; }
+          const dot=b.vx*nx+b.vy*ny;if(dot<0){b.vx-=1.6*dot*nx;b.vy-=1.6*dot*ny;}
           state.lastTouch = p.team; state.lastTouchPlayer = pi;
           if (p.role === 'GK') { events |= EVENT_SAVE;
             if (state.shotFlight && state.shotFlight.team !== p.team) {

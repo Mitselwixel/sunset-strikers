@@ -18,7 +18,7 @@ export const TRAIL = {life:0.22,minSpeed:350,maxPoints:14,width:7}; export const
 export const TOAST = {hold:2.8,slide:0.26,fade:0.3,width:300}; export const BARK = {cooldown:4,callChance:0.25,shoutLife:1.8,callLife:1.2};
 export const DIFFICULTY = {easy:{label:'Amateur',speed:0.92,decide:0.28,aim:42,shootRange:340,press:0.85,gkPredict:0.18,chasers:2},
   normal:{label:'Pro',speed:0.98,decide:0.24,aim:28,shootRange:420,press:0.9,gkPredict:0.08,chasers:2},
-  hard:{label:'Legend',speed:1.03,decide:0.17,aim:21,shootRange:400,press:1.05,gkPredict:0.30,chasers:3}};
+  hard:{label:'Legend',speed:1.02,decide:0.17,aim:23,shootRange:400,press:1.02,gkPredict:0.26,chasers:3}};
 export const ALLY_SKILL = {speed:0.99,decide:0.22,aim:28,shootRange:420,press:0.92,gkPredict:0.12,chasers:2};
 export const TEAM = {home:{name:'Ember FC', short:'EMB', colour:'#ff6b35', dark:'#c73e1d', trim:'#ffd166'},
   away:{name:'Azure Rovers', short:'AZR', colour:'#2f7de1', dark:'#1b4f9c', trim:'#aee2ff',

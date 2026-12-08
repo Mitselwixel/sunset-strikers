@@ -30,7 +30,8 @@ jerseys with collars, sleeve trim, shorts, striped socks and boots; every
 shirt carries a clear surname above a big back number from the named squad.
 Goalkeepers wear contrasting kits, and the referee is separately dressed. They sprint, lean,
 tackle and celebrate, with
-real ball physics: friction, spin and Magnus curve,
+real ball physics: friction (rain makes the surface slicker, so passes and
+shots skid on), spin and Magnus curve,
 squash-and-stretch, predictive goalkeepers who read fast shots toward the
 goal line, and an AI side that dribbles,
 passes, presses and shoots.
@@ -48,7 +49,8 @@ slip through balls into space (the target ring shows where it is going),
 burst past a defender with an **E skill flick** — beat him cleanly and it
 is a nutmeg, with stamina cost and cooldown; AI carriers use the same move,
 labelled on screen when it lands — switch player, tackle, sprint
-on a stamina meter, and use a two-player bench
+on a stamina meter (a crisp three-pass chain restores a little stamina and
+momentum), and use a two-player bench
 (B brings on fresh legs for your tiredest outfielder, with a fourth-official
 board; the opposition substitutes too). Take real restarts —
 throw-ins, corners and goal kicks with an aim arrow. A referee shadows play:
@@ -63,7 +65,8 @@ and save reactions.
 The live HUD
 tracks shots, expected goals (xG), fouls, possession, momentum, win probability,
 stamina, skill-move count and the controlled player's **live rating** (★, counted from goals,
-chances, passes, tackles, saves, skill moves, fouls and cards), with a
+chances, passes, tackles, saves, skill moves, fouls and cards; a gold star
+marks any player in hot form at 7.8 or better), with a
 commentary ticker calling the big moments by player name. The broadcast clock
 counts up from kick-off, matching scorer times. Full time opens the
 **Match Centre**: named scorers with their xG, man of the match with his
