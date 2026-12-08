@@ -23,10 +23,11 @@ broadcast grade washes the checker-mown pitch in warm light, with long
 player shadows and rim-lit kits. Hosts **Bimo** (green cap and shirt,
 glasses) and **Blob** (white, pink cheeks, riding Bimo's shoulder) welcome
 you at team select, celebrate goals and lift the cup with you; the player
-you control wears Bimo's cap and glasses with Blob aboard. Every footballer
-is drawn in a rounded 3D-animation style — big glossy eyes, soft shading,
-squash-and-stretch — and they sprint, lean, tackle and celebrate in striped
-or sashed kits, with
+you control wears Bimo's cap and glasses with Blob aboard. The footballers
+themselves are athletic broadcast figures in panelled jerseys with collars,
+sleeve trim, shorts, striped socks and boots; every shirt carries a clear
+surname above a big back number from the named squad. They sprint, lean,
+tackle and celebrate, with
 real ball physics: friction, spin and Magnus curve,
 squash-and-stretch, predictive goalkeepers, and an AI side that dribbles,
 passes, presses and shoots.

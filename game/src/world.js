@@ -50,9 +50,9 @@ export function createWorld(random, options) {
     skill: { home: homeTeam.skill, away: DIFFICULTY[difficulty] || DIFFICULTY.normal },
     score: { home: 0, away: 0 },
     clock: MATCH_SECONDS,
-    phase: 'play', // play | goal | setpiece | replay | over
+    phase: 'play',
     goalTimer: 0,
-    scorer: null, // 'home' | 'away' | null
+    scorer: null,
     scorerPlayer: -1,
     lastTouch: null,
     lastTouchPlayer: -1,
@@ -66,7 +66,7 @@ export function createWorld(random, options) {
     replayFrame: null,
     replayIdx: 0,
     replayTimer: 0,
-    controlled: 3, // index into players[] of the human-controlled Ember player
+    controlled: 3,
     kickoffTeam: 'home',
     particles: [],
     time: 0,
@@ -1006,7 +1006,7 @@ export function createWorld(random, options) {
       return 'setpiece';
     }
     if (b.x < PITCH.x - BALL.radius) {
-      if (inMouth && b.z < 26) return 'away'; // ball in the left (home) goal: away scores
+      if (inMouth && b.z < 26) return 'away';
       if (state.lastTouch === 'away') {
         state.pendingSet = { kind: 'goal-kick', team: 'home', x: PITCH.x + 62, y: gy };
       } else {
@@ -1102,7 +1102,7 @@ export function createWorld(random, options) {
       pushCommentary(`One minute gone — ${state.homeTeam.short} ${state.score.home}–${state.score.away} ${state.awayTeam.short}.`);
     }
     for (const team of ['home', 'away']) {
-      if (team === 'home' && input) continue; // human chooses with B
+      if (team === 'home' && input) continue;
       const due = (state.subsUsed[team] === 0 && state.clock <= 42)
         || (state.subsUsed[team] === 1 && state.clock <= 18);
       const tiredest = Math.min(...state.players.filter((p) => p.team === team && p.role !== 'GK' && !p.sentOff).map((p) => p.stamina));
