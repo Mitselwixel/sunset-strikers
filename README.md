@@ -45,7 +45,8 @@ opposition — reaction time, pressing, finishing, keeper prediction.
 On the pitch: charge shots and bend them (watch the sweet-spot marker),
 slip through balls into space (the target ring shows where it is going),
 burst past a defender with an **E skill flick** — beat him cleanly and it
-is a nutmeg, with stamina cost and cooldown — switch player, tackle, sprint
+is a nutmeg, with stamina cost and cooldown; AI carriers use the same move,
+labelled on screen when it lands — switch player, tackle, sprint
 on a stamina meter, and use a two-player bench
 (B brings on fresh legs for your tiredest outfielder, with a fourth-official
 board; the opposition substitutes too). Take real restarts —
@@ -60,12 +61,12 @@ controlled player and the ball carrier, and a synthesised crowd bed runs under w
 and save reactions.
 The live HUD
 tracks shots, expected goals (xG), fouls, possession, momentum, win probability,
-stamina and the controlled player's **live rating** (★, counted from goals,
+stamina, skill-move count and the controlled player's **live rating** (★, counted from goals,
 chances, passes, tackles, saves, skill moves, fouls and cards), with a
 commentary ticker calling the big moments by player name. The broadcast clock
 counts up from kick-off, matching scorer times. Full time opens the
 **Match Centre**: named scorers with their xG, man of the match with his
-rating, the top three ratings, a momentum
+rating, the top three ratings, key moments (goals, cards and nutmegs), a momentum
 graph, stat bars (shots, on target, xG, possession, pass accuracy, passes,
 tackles, fouls/cards, saves) and a shot map — every number counted from the match just
 played.

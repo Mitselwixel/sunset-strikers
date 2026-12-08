@@ -1,11 +1,7 @@
-import { ANALYTICS, BALL, BARK, CELEBRATION_SECONDS, CUP_ROUNDS, DIFFICULTY, FORMATION, FORMATIONS, FOUL, GOAL, MATCH_SECONDS, PITCH, PLAYER, SETPIECE, SHOT, SKILL, STAMINA, TACKLE, TACTICS, TEAM, TEAMS, TIMES, TOAST, TRAIL } from './config.js';
-import { createRandom } from './random.js';
-export const EVENT_GOAL = 1;
-export const EVENT_OVER = 2;
-export const EVENT_KICK = 4;
-export const EVENT_SAVE = 8;
-export const EVENT_WHISTLE = 16;
-export const EVENT_FOUL = 32;
+import {ANALYTICS, BALL, BARK, CELEBRATION_SECONDS, CUP_ROUNDS, DIFFICULTY, FORMATION, FORMATIONS, FOUL, GOAL, MATCH_SECONDS, PITCH, PLAYER, SETPIECE, SHOT, SKILL, STAMINA, TACKLE, TACTICS, TEAM, TEAMS, TIMES, TOAST, TRAIL} from './config.js';
+import {createRandom} from './random.js';
+export const EVENT_GOAL = 1; export const EVENT_OVER = 2; export const EVENT_KICK = 4;
+export const EVENT_SAVE = 8; export const EVENT_WHISTLE = 16; export const EVENT_FOUL = 32;
 export const EVENT_SKILL = 64;
 const MAX_PARTICLES = 240;
 function clamp(v, lo, hi) { return v < lo ? lo : v > hi ? hi : v; }
@@ -16,8 +12,8 @@ function slotPos(state, team, idx, out) {
 }
 function teamInfo(state, team) { return team === 'home' ? state.homeTeam : (state.awayTeam || TEAM.away); }
 function blankPlayerStats() {
-  return { goals: 0, shots: 0, onTarget: 0, xg: 0, passes: 0, tackles: 0, saves: 0, fouls: 0, cards: 0, skills: 0 };
-}
+  return {goals:0, shots:0, onTarget:0, xg:0, passes:0, tackles:0, saves:0, fouls:0, cards:0, skills:0}; }
+function pair(v) { return {home:v, away:v}; }
 
 export function createWorld(random, options) {
   const opts = options || {}; const difficulty = opts.difficulty || 'normal';
@@ -25,28 +21,25 @@ export function createWorld(random, options) {
   const formation = FORMATIONS.find((f) => f.id === opts.formation) || FORMATIONS[0];
   const tactic = TACTICS.find((t) => t.id === opts.tactic) || TACTICS[1];
   const state = {
-    players: [], ball: { x: 0, y: 0, vx: 0, vy: 0, z: 0, vz: 0, spin: 0, squash: 0 },
-    netSide: null, netAmp: 0, difficulty, homeTeam, awayTeam: TEAM.away,
-    cup: { ...CUP_ROUNDS[0], round: 0 }, slots: { home: formation.slots, away: FORMATION }, tactic,
-    skill: { home: homeTeam.skill, away: DIFFICULTY[difficulty] || DIFFICULTY.normal },
-    score: { home: 0, away: 0 }, clock: MATCH_SECONDS, phase: 'play', goalTimer: 0,
-    scorer: null, scorerPlayer: -1, lastTouch: null, lastTouchPlayer: -1,
-    venue: { time: 'sunset', rain: false }, setpiece: null, pendingSet: null,
-    referee: { x: PITCH.x + PITCH.width / 2, y: PITCH.y + PITCH.height / 2 + 110, card: null, cardUntil: 0 },
-    graceTaker: -1, graceTimer: 0, setpieceChain: 0, lastSetpieceClock: 999,
-    replayBuf: [], replayFrame: null, replayIdx: 0, replayTimer: 0,
-    controlled: 3, kickoffTeam: 'home', particles: [], time: 0,
-    shots: { home: 0, away: 0 }, stats: {
-      shotsOnTarget: { home: 0, away: 0 }, passes: { home: 0, away: 0 }, passAttempts: { home: 0, away: 0 },
-      tackles: { home: 0, away: 0 }, saves: { home: 0, away: 0 }, fouls: { home: 0, away: 0 },
-      cards: { home: 0, away: 0 }, xg: { home: 0, away: 0 }, possession: { home: 0, away: 0 },
-    },
-    shotMap: [], momentum: new Array(ANALYTICS.momentumBins).fill(0), scorers: [],
-    commentary: { text: '', born: -99 }, passFlight: null, shotFlight: null, lastShot: null,
-    passChain: { team: null, n: 0 }, notedHalf: false, trail: [], toasts: [], barks: [], barkCd: 0,
-    wasBehind: { home: false, away: false },
-    benches: { home: homeTeam.squad.slice(5), away: TEAM.away.squad.slice(5) },
-    subsUsed: { home: 0, away: 0 }, departed: [], subBoard: null, skillFx: null,
+    players:[], ball:{x:0, y:0, vx:0, vy:0, z:0, vz:0, spin:0, squash:0},
+    netSide:null, netAmp:0, difficulty, homeTeam, awayTeam:TEAM.away,
+    cup:{...CUP_ROUNDS[0], round:0}, slots:{home:formation.slots, away:FORMATION}, tactic,
+    skill:{home:homeTeam.skill, away:DIFFICULTY[difficulty] || DIFFICULTY.normal},
+    score:pair(0), clock:MATCH_SECONDS, phase:'play', goalTimer:0,
+    scorer:null, scorerPlayer:-1, lastTouch:null, lastTouchPlayer:-1,
+    venue:{time:'sunset', rain:false}, setpiece:null, pendingSet:null,
+    referee:{x:PITCH.x + PITCH.width / 2, y:PITCH.y + PITCH.height / 2 + 110, card:null, cardUntil:0},
+    graceTaker:-1, graceTimer:0, setpieceChain:0, lastSetpieceClock:999,
+    replayBuf:[], replayFrame:null, replayIdx:0, replayTimer:0,
+    controlled:3, kickoffTeam:'home', particles:[], time:0,
+    shots:pair(0), stats:{shotsOnTarget:pair(0), passes:pair(0), passAttempts:pair(0),
+      tackles:pair(0), saves:pair(0), fouls:pair(0), cards:pair(0), xg:pair(0), possession:pair(0)},
+    shotMap:[], momentum:new Array(ANALYTICS.momentumBins).fill(0), scorers:[], moments:[],
+    commentary:{text:'', born:-99}, passFlight:null, shotFlight:null, lastShot:null,
+    passChain:{team:null, n:0}, notedHalf:false, trail:[], toasts:[], barks:[], barkCd:0,
+    wasBehind:pair(false),
+    benches:{home:homeTeam.squad.slice(5), away:TEAM.away.squad.slice(5)},
+    subsUsed:pair(0), departed:[], subBoard:null, skillFx:null,
   };
   const barkRandom = createRandom(987654321);
   for (let t = 0; t < 2; t += 1) {
@@ -65,11 +58,10 @@ export function createWorld(random, options) {
 
   function assignNames() {
     for (const p of state.players) {
-      const squad = p.team === 'home' ? state.homeTeam.squad : state.awayTeam.squad; p.name = squad[p.num - 1]; p.shirt = p.num;
-    }
+      const squad = p.team === 'home' ? state.homeTeam.squad : state.awayTeam.squad;
+      p.name = squad[p.num - 1]; p.shirt = p.num; }
     state.benches.home = state.homeTeam.squad.slice(5); state.benches.away = state.awayTeam.squad.slice(5);
-    state.subsUsed.home = 0; state.subsUsed.away = 0; state.subBoard = null;
-  }
+    state.subsUsed.home = 0; state.subsUsed.away = 0; state.subBoard = null; }
 
   function makeSubstitution(team) {
     const bench = state.benches[team];
@@ -78,10 +70,11 @@ export function createWorld(random, options) {
       .sort((a, b) => a.stamina - b.stamina)[0];
     if (!tired) return false;
     const off = tired.name; const offShirt = tired.shirt;
-    state.departed.push({ name: off, team, role: tired.role, stats: tired.stats });
+    state.departed.push({name:off, team, role:tired.role, stats:tired.stats});
     tired.name = bench.shift(); tired.shirt = 6 + state.subsUsed[team];
     tired.stamina = STAMINA.max; tired.stats = blankPlayerStats(); tired.booked = false;
-    state.subsUsed[team] += 1; state.subBoard = { team, on: tired.name, off, shirt: tired.shirt, offShirt, born: state.time };
+    state.subsUsed[team] += 1;
+    state.subBoard = {team, on:tired.name, off, shirt:tired.shirt, offShirt, born:state.time};
     pushToast('SUBSTITUTION', `${tired.name} on for ${off}`, teamInfo(state, team).colour);
     pushCommentary(`Fresh legs: ${tired.name} replaces ${off} for ${teamInfo(state, team).name}.`); return true;
   }
@@ -99,68 +92,59 @@ export function createWorld(random, options) {
   function addMomentum(team, value) {
     const elapsed = MATCH_SECONDS - state.clock;
     const bin = clamp(Math.floor(elapsed / (MATCH_SECONDS / ANALYTICS.momentumBins)), 0, ANALYTICS.momentumBins - 1);
-    state.momentum[bin] += team === 'home' ? value : -value;
-  }
+    state.momentum[bin] += team === 'home' ? value : -value; }
   function expectedGoals(p) {
     const gx = attackX(p.team); const gy = goalCentreY();
     const a1 = Math.atan2(gy - GOAL.mouth / 2 - p.y, gx - p.x);
     const a2 = Math.atan2(gy + GOAL.mouth / 2 - p.y, gx - p.x);
     let angle = Math.abs(a2 - a1); if (angle > Math.PI) angle = Math.PI * 2 - angle;
     const d = dist(p.x, p.y, gx, gy);
-    return clamp(0.02 + 0.72 * (angle / (angle + 0.55)) * Math.exp(-d / 650), 0.01, 0.92);
-  }
-
+    return clamp(0.02 + 0.72 * (angle / (angle + 0.55)) * Math.exp(-d / 650), 0.01, 0.92); }
   function markShotOnTarget() {
-    const flight = state.shotFlight;
-    if (!flight || flight.counted) return;
+    const flight = state.shotFlight; if (!flight || flight.counted) return;
     flight.counted = true; state.stats.shotsOnTarget[flight.team] += 1;
     const shooter = state.players[flight.player]; if (shooter) shooter.stats.onTarget += 1;
-    const point = state.shotMap[flight.mapIndex]; if (point) point.onTarget = true;
-  }
+    const point = state.shotMap[flight.mapIndex]; if (point) point.onTarget = true; }
 
   function placeTeams(kickoffTeam) {
-    const tmp = { x: 0, y: 0 };
+    const tmp = {x:0, y:0};
     for (const p of state.players) {
-      if (p.sentOff) {
-        p.x = p.team === 'home' ? 34 : 1246; p.y = PITCH.y + 70 + p.num * 34;
-        p.vx = 0; p.vy = 0; p.hasBall = false; continue;
-      }
+      if (p.sentOff) { p.x = p.team === 'home' ? 34 : 1246; p.y = PITCH.y + 70 + p.num * 34;
+        p.vx = 0; p.vy = 0; p.hasBall = false; continue; }
       slotPos(state, p.team, p.num - 1, tmp); p.role = state.slots[p.team][p.num - 1].role;
       p.x = tmp.x; p.y = tmp.y; p.vx = 0; p.vy = 0; p.hasBall = false; p.kickCooldown = 0;
       p.tackleCd = 0; p.tackleIn = 0; p.stumble = 0; p.homeX = tmp.x; p.homeY = tmp.y;
-      p.facing = p.team === 'home' ? 0 : Math.PI;
-    }
+      p.facing = p.team === 'home' ? 0 : Math.PI; }
     state.trail.length = 0; const b = state.ball;
     b.x = PITCH.x + PITCH.width / 2; b.y = PITCH.y + PITCH.height / 2;
     b.vx = 0; b.vy = 0; b.z = 0; b.vz = 0; b.spin = 0;
     const kicker = state.players.find((p) => p.team === kickoffTeam && p.role === 'FW');
     kicker.x = b.x - (kickoffTeam === 'home' ? 24 : -24); kicker.y = b.y; kicker.hasBall = true;
-    state.lastTouch = kickoffTeam; state.lastTouchPlayer = state.players.indexOf(kicker);
-  }
+    state.lastTouch = kickoffTeam; state.lastTouchPlayer = state.players.indexOf(kicker); }
 
   function reset() {
     state.score.home = 0; state.score.away = 0; state.clock = MATCH_SECONDS; state.phase = 'play';
     state.goalTimer = 0; state.scorer = null; state.scorerPlayer = -1;
     state.lastTouch = null; state.lastTouchPlayer = -1; state.setpiece = null; state.pendingSet = null;
-    state.referee = { x: PITCH.x + PITCH.width / 2, y: PITCH.y + PITCH.height / 2 + 110, card: null, cardUntil: 0 };
+    state.referee = {x:PITCH.x + PITCH.width / 2, y:PITCH.y + PITCH.height / 2 + 110, card:null, cardUntil:0};
     state.graceTaker = -1; state.graceTimer = 0; state.setpieceChain = 0; state.lastSetpieceClock = 999;
     state.replayBuf.length = 0; state.replayFrame = null; state.replayIdx = 0; state.replayTimer = 0;
     state.kickoffTeam = 'home'; state.particles.length = 0; state.trail.length = 0;
     state.toasts.length = 0; state.barks.length = 0; state.barkCd = 0;
     state.wasBehind.home = false; state.wasBehind.away = false; state.time = 0;
-    for (const p of state.players) {
-      p.stamina = STAMINA.max; p.stats = blankPlayerStats(); p.skillCd = 0; p.booked = false; p.sentOff = false;
-    }
+    for (const p of state.players) { p.stamina = STAMINA.max; p.stats = blankPlayerStats();
+      p.skillCd = 0; p.booked = false; p.sentOff = false; }
     assignNames(); state.shots.home = 0; state.shots.away = 0;
     for (const key of Object.keys(state.stats)) { state.stats[key].home = 0; state.stats[key].away = 0; }
-    state.shotMap.length = 0; state.momentum.fill(0); state.scorers.length = 0; state.departed.length = 0;
+    state.shotMap.length = 0; state.momentum.fill(0); state.scorers.length = 0; state.moments.length = 0; state.departed.length = 0; state.skillFx = null;
     state.passFlight = null; state.shotFlight = null; state.lastShot = null;
     state.passChain.team = null; state.passChain.n = 0; state.notedHalf = false;
     placeTeams('home'); selectControlled();
-    pushCommentary(`Kick-off! ${state.homeTeam.name} vs ${state.awayTeam.name} in the Sunset Cup ${state.cup.label}.`);
-  }
-
-  function pushCommentary(text) { state.commentary = { text, born: state.time }; }
+    pushCommentary(`Kick-off! ${state.homeTeam.name} vs ${state.awayTeam.name} in the Sunset Cup ${state.cup.label}.`); }
+  function pushCommentary(text) { state.commentary = {text, born:state.time}; }
+  function pushMoment(team, text) {
+    state.moments.push({at:MATCH_SECONDS - state.clock, team, text});
+    if (state.moments.length > 8) state.moments.shift(); }
 
   function defaultSetAim(kind, team, takerIdx) {
     const gy = goalCentreY(); const gx = attackX(team); const taker = state.players[takerIdx];
@@ -290,6 +274,7 @@ export function createWorld(random, options) {
         offender.vx = 0; offender.vy = 0;
       } else offender.booked = true;
       pushToast(card === 'red' ? 'RED CARD!' : 'YELLOW CARD', `${offender.name} — ${teamInfo(state, offender.team).name}`, card === 'red' ? '#ff5a3c' : '#ffd166');
+      pushMoment(offender.team, `${offender.name} ${card} card`);
     }
     const gx = attackX(victim.team); startSetpiece({
       kind, team: victim.team,
@@ -411,9 +396,10 @@ export function createWorld(random, options) {
     }
     if (nutmeg) {
       nutmeg.stumble = Math.max(nutmeg.stumble, 0.75); addMomentum(p.team, 0.28);
+      state.skillFx.label = 'NUTMEG!'; pushMoment(p.team, `${p.name} nutmeg`);
       pushCommentary(`Nutmeg! ${p.name} slips it through ${nutmeg.name}'s legs!`);
       pushBark(state.players.indexOf(p), 'Through you!', BARK.callLife);
-    } else pushCommentary(`${p.name} bursts away with a skill flick!`);
+    } else { state.skillFx.label = 'SKILL FLICK'; pushCommentary(`${p.name} bursts away with a skill flick!`); }
     return EVENT_SKILL;
   }
 
@@ -518,6 +504,7 @@ export function createWorld(random, options) {
           if (opp.team !== p.team && !opp.sentOff) nearestOpp = Math.min(nearestOpp, dist(p.x, p.y, opp.x, opp.y));
         }
         if (dGoal < skill.shootRange * tac.rangeMul && random() < tac.shootP) { p.wantKick = 'shoot'; p.tx = oppGoalX; p.ty = gy; }
+        else if (nearestOpp > 34 && nearestOpp < 96 && p.skillCd <= 0 && p.stamina >= SKILL.stamina && random() < 0.42) { p.wantKick = 'skill'; p.tx = oppGoalX; p.ty = gy; }
         else if (nearestOpp < 70 && random() < 0.7) { p.wantKick = 'pass'; p.tx = oppGoalX; p.ty = gy; }
         else { p.wantKick = null; p.tx = oppGoalX; p.ty = gy + (random() - 0.5) * 160; }
       } else {
@@ -639,6 +626,7 @@ export function createWorld(random, options) {
       const c = carrier(); if (c) tryTackle(p, c.x - p.x, c.y - p.y); p.wantTackle = false;
     }
     if (p.wantKick === 'shoot' && p.hasBall && p.kickCooldown <= 0) return shootBall(p);
+    if (p.wantKick === 'skill' && p.hasBall) { const ev = trySkill(p, attackX(p.team) - p.x, goalCentreY() - p.y); if (ev) return ev; }
     if (p.wantKick === 'pass' && p.hasBall && p.kickCooldown <= 0) return passBall(p, attackX(p.team) - p.x, goalCentreY() - p.y);
     if (p.wantKick === 'clear' && p.hasBall && p.kickCooldown <= 0) {
       return kickBall(p, attackX(p.team) - p.x, (goalCentreY() - p.y) + (random() - 0.5) * 200, PLAYER.shotPower * 0.8, 120);
@@ -889,6 +877,7 @@ export function createWorld(random, options) {
         team: goalTeam, player: scorerIdx, num: scorer.shirt, name: ownGoal ? `${scorer.name} (OG)` : scorer.name,
         at: MATCH_SECONDS - state.clock, xg: goalXg,
       });
+      pushMoment(goalTeam, `${scorer.name} goal ${state.score.home}–${state.score.away}`);
       state.scorer = goalTeam; state.scorerPlayer = scorerIdx; state.phase = 'goal';
       state.goalTimer = CELEBRATION_SECONDS; state.netSide = goalTeam === 'home' ? 'right' : 'left'; state.netAmp = 1;
       const gx = goalTeam === 'home' ? PITCH.x + PITCH.width : PITCH.x;

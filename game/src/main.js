@@ -6,6 +6,7 @@ import {createAudio} from './audio.js';
 import {createRenderer, SCREEN_OVER, SCREEN_PAUSED, SCREEN_PLAY, SCREEN_SELECT, SCREEN_TITLE} from './render.js';
 import {stageShot} from './shots.js';
 const MAX_FRAME = 0.25; const SELECT_FIELDS = ['team', 'formation', 'tactic', 'time', 'rain'];
+const ACT_CLEAR = ACTION_SHOOT | ACTION_PASS | ACTION_THROUGH | ACTION_SWITCH;
 const params = new URLSearchParams(window.location.search); const shot = params.get('shot');
 const seedParam = Number.parseInt(params.get('seed') ?? '', 10);
 const seed = Number.isInteger(seedParam) ? seedParam : Math.floor(Math.random() * 4294967296);
@@ -33,6 +34,8 @@ function runGame() {
   const selection = {team:0, formation:0, tactic:1, time:1, rain:0, row:0, cupRound:readCup()};
   let cupResult = null; world.setSelection(selection); let hitStop = 0;
   function announce(message) { status.textContent = message; }
+  function draw(view) { renderer.draw(view, screen, best,
+    {charge:input.charge(), difficulty, select:selection, cupResult, career, newBadges}); }
   function openSelect() { screen = SCREEN_SELECT; world.setSelection(selection);
     announce(`Sunset Cup ${CUP_ROUNDS[selection.cupRound].label}. Pick your team, formation and tactics, then kick off.`);
     input.takeClick(); input.takeMenu(); }
@@ -41,56 +44,54 @@ function runGame() {
     accumulator = 0; screen = SCREEN_PLAY;
     announce(`Sunset Cup ${world.state.cup.label}. Kick off. ${world.state.homeTeam.name} versus ${world.state.awayTeam.name}, two-minute match.`); }
   function endGame() {
-    screen = SCREEN_OVER; const s = world.state.score;
-    cupResult = nextCupRound(world.state.cup.round, s); selection.cupRound = cupResult.round; saveCup(selection.cupRound);
+    screen = SCREEN_OVER; const st = world.state; const s = st.score;
+    cupResult = nextCupRound(st.cup.round, s); selection.cupRound = cupResult.round; saveCup(selection.cupRound);
     if (s.home > s.away) {
-      const line = `${world.state.homeTeam.short} ${s.home}–${s.away} ${world.state.awayTeam.short}`;
+      const line = `${st.homeTeam.short} ${s.home}–${s.away} ${st.awayTeam.short}`;
       const old = best.match(/(\d+)–(\d+)/);
       if (!old || s.home - s.away > Number(old[1]) - Number(old[2])
         || (s.home - s.away === Number(old[1]) - Number(old[2]) && s.home > Number(old[1]))) saveBest(line);
       best = readBest(); }
     let runHome = 0; let runAway = 0; let trailed = false;
-    for (const goal of world.state.scorers) {
+    for (const goal of st.scorers) {
       if (goal.team === 'home') runHome += 1; else runAway += 1; if (runHome < runAway) trailed = true; }
     const applied = applyCareerResult(career, {score:s, champion:Boolean(cupResult.champion),
-      hatTrick:world.state.scorers.filter((g) => g.team === 'home'
-        && world.state.scorers.filter((h) => h.team === 'home' && h.name === g.name).length >= 3).length > 0,
-      comeback:trailed, fouls:world.state.stats.fouls.home, cards:world.state.stats.cards.home});
+      hatTrick:st.scorers.filter((g) => g.team === 'home'
+        && st.scorers.filter((h) => h.team === 'home' && h.name === g.name).length >= 3).length > 0,
+      comeback:trailed, fouls:st.stats.fouls.home, cards:st.stats.cards.home});
     career = applied.career; newBadges = applied.newBadges; saveCareer(career);
     const cupLine = cupResult.champion ? 'Sunset Cup champions!'
       : cupResult.outcome === 'advanced' ? `Through to the ${CUP_ROUNDS[cupResult.round].label}.`
-      : cupResult.outcome === 'draw' ? `The ${world.state.cup.label} will be replayed.` : 'Cup run over.';
+      : cupResult.outcome === 'draw' ? `The ${st.cup.label} will be replayed.` : 'Cup run over.';
     const badgeLine = newBadges.length
       ? ` New badge${newBadges.length > 1 ? 's' : ''}: ${newBadges.map((id) => BADGES.find((b) => b.id === id)?.label).join(', ')}.` : '';
-    announce(`Full time. ${world.state.homeTeam.name} ${s.home}, ${world.state.awayTeam.name} ${s.away}. ${cupLine}${badgeLine}`); }
-  function handleEvents(events) {
+    announce(`Full time. ${st.homeTeam.name} ${s.home}, ${st.awayTeam.name} ${s.away}. ${cupLine}${badgeLine}`); }
+  function handleEvents(events) { const st = world.state;
     if (events & EVENT_KICK) { audio.kick(); hitStop = Math.max(hitStop, FEEL.hitStopKick); renderer.shake(FEEL.shakeShot); }
-    if (events & EVENT_SAVE) audio.save(); if (events & EVENT_SKILL) { audio.skill(); announce(world.state.commentary.text); }
+    if (events & EVENT_SAVE) audio.save(); if (events & EVENT_SKILL) { audio.skill(); announce(st.commentary.text); }
     if (events & EVENT_FOUL) { audio.foul();
-      if (world.state.setpiece?.card) audio.card(world.state.setpiece.card === 'red');
-      announce(world.state.commentary.text); }
+      if (st.setpiece?.card) audio.card(st.setpiece.card === 'red');
+      announce(st.commentary.text); }
     if (events & EVENT_GOAL) { audio.cheer(); hitStop = Math.max(hitStop, FEEL.hitStopGoal);
-      renderer.shake(FEEL.shakeGoal); renderer.flash(); const s = world.state.score;
-      announce(`${world.state.commentary.text} ${world.state.homeTeam.name} ${s.home}, ${world.state.awayTeam.name} ${s.away}.`); }
+      renderer.shake(FEEL.shakeGoal); renderer.flash(); const s = st.score;
+      announce(`${st.commentary.text} ${st.homeTeam.name} ${s.home}, ${st.awayTeam.name} ${s.away}.`); }
     if (events & EVENT_WHISTLE) audio.whistle(true); if (events & EVENT_OVER) endGame(); }
   function frame(now) {
     requestAnimationFrame(frame); const frameDt = Math.min((now - last) / 1000, MAX_FRAME); last = now;
-    if (hitStop > 0) { hitStop -= frameDt; accumulator = 0;
-      renderer.draw(world.state, screen, best, {charge:input.charge(), difficulty, select:selection, cupResult, career, newBadges});
-      return; }
-    accumulator += frameDt; let actions = input.takeActions();
+    if (hitStop > 0) { hitStop -= frameDt; accumulator = 0; draw(world.state); return; }
+    accumulator += frameDt; let actions = input.takeActions(); const st = world.state;
     if (screen === SCREEN_TITLE) { const diff = input.takeDifficulty();
       if (diff && diff !== difficulty) { difficulty = diff; world.setDifficulty(diff);
         announce(`Difficulty ${DIFFICULTY[diff].label}. The cup opposition plays ${diff === 'easy' ? 'slower and softer' : diff === 'hard' ? 'faster and sharper' : 'at a balanced pace'}.`); }
       input.takeDigit(); }
     if (actions & ACTION_MUTE) { const muted = audio.toggleMute(); announce(muted ? 'Sound off.' : 'Sound on.'); }
     if (screen === SCREEN_TITLE) {
-      if (actions & ACTION_CONFIRM) { openSelect(); actions &= ~(ACTION_SHOOT | ACTION_PASS | ACTION_THROUGH | ACTION_SWITCH); } }
+      if (actions & ACTION_CONFIRM) { openSelect(); actions &= ~ACT_CLEAR; } }
     else if (screen === SCREEN_SELECT) { const click = input.takeClick();
       if (click) { const hit = renderer.hitSelect(click.x, click.y);
         if (hit?.kind === 'kickoff') startGame();
         else if (hit) { selection[hit.kind] = hit.index; selection.row = SELECT_FIELDS.indexOf(hit.kind); }
-        actions &= ~(ACTION_CONFIRM | ACTION_SHOOT | ACTION_PASS | ACTION_THROUGH | ACTION_SWITCH); }
+        actions &= ~(ACT_CLEAR | ACTION_CONFIRM); }
       const digit = input.takeDigit();
       if (digit && digit >= 1 && digit <= 4) { selection.team = digit - 1; selection.row = 0; }
       for (const key of input.takeMenu()) { if (key === 'up') selection.row = (selection.row + 5) % 6;
@@ -102,18 +103,18 @@ function runGame() {
           selection[field] = (selection[field] + dir + n) % n; } } }
       if (actions & ACTION_PAUSE) { screen = SCREEN_TITLE; announce('Sunset Strikers. 1/2/3 difficulty, Enter picks team.'); }
       else if (actions & ACTION_CONFIRM) { if (selection.row === 5) startGame(); else selection.row += 1;
-        actions &= ~(ACTION_SHOOT | ACTION_PASS | ACTION_THROUGH | ACTION_SWITCH); }
+        actions &= ~ACT_CLEAR; }
       if (screen === SCREEN_SELECT) world.setSelection(selection); }
     else if (screen === SCREEN_OVER) {
-      if (actions & ACTION_CONFIRM) { openSelect(); actions &= ~(ACTION_SHOOT | ACTION_PASS | ACTION_THROUGH | ACTION_SWITCH); } }
+      if (actions & ACTION_CONFIRM) { openSelect(); actions &= ~ACT_CLEAR; } }
     else if (screen === SCREEN_PLAY) {
-      if (world.state.phase === 'replay' && (actions & (ACTION_CONFIRM | ACTION_SHOOT | ACTION_PASS | ACTION_THROUGH))) {
-        world.skipReplay(); actions &= ~(ACTION_CONFIRM | ACTION_SHOOT | ACTION_PASS | ACTION_THROUGH | ACTION_SWITCH); }
+      if (st.phase === 'replay' && (actions & (ACTION_CONFIRM | ACTION_SHOOT | ACTION_PASS | ACTION_THROUGH))) {
+        world.skipReplay(); actions &= ~(ACT_CLEAR | ACTION_CONFIRM); }
       if (actions & ACTION_SWITCH) {
-        if (world.switchControlled()) announce(`Now controlling ${world.state.players[world.state.controlled].name}.`);
+        if (world.switchControlled()) announce(`Now controlling ${st.players[st.controlled].name}.`);
         actions &= ~ACTION_SWITCH; }
-      if ((actions & ACTION_SUB) && ['play', 'setpiece'].includes(world.state.phase)) {
-        announce(world.makeSubstitution('home') ? world.state.commentary.text : 'No substitutes left.'); actions &= ~ACTION_SUB; }
+      if ((actions & ACTION_SUB) && ['play', 'setpiece'].includes(st.phase)) {
+        announce(world.makeSubstitution('home') ? st.commentary.text : 'No substitutes left.'); actions &= ~ACTION_SUB; }
       if (actions & ACTION_PAUSE) { screen = SCREEN_PAUSED; announce('Paused.'); } }
     else if (screen === SCREEN_PAUSED) {
       if (actions & (ACTION_PAUSE | ACTION_CONFIRM)) { screen = SCREEN_PLAY; announce('Playing.'); } }
@@ -126,13 +127,12 @@ function runGame() {
           through:Boolean(actions & ACTION_THROUGH), tackle:Boolean(actions & ACTION_TACKLE),
           skill:Boolean(actions & ACTION_SKILL), charge:input.shootCharge(),
           aimX:pointer ? pointer.x : undefined, aimY:pointer ? pointer.y : undefined};
-        actions &= ~(ACTION_SHOOT | ACTION_PASS | ACTION_THROUGH | ACTION_TACKLE | ACTION_SKILL);
+        actions &= ~(ACT_CLEAR | ACTION_TACKLE | ACTION_SKILL);
         const events = world.step(STEP, frameInput); handleEvents(events); accumulator -= STEP; }
     } else { accumulator = 0; }
-    const st = world.state; const view = st.phase === 'replay' && st.replayFrame
-      ? {...st, players:st.replayFrame.players, referee:st.replayFrame.referee, ball:st.replayFrame.ball, score:st.replayFrame.score, shots:st.replayFrame.shots, stats:st.replayFrame.stats, momentum:st.replayFrame.momentum, clock:st.replayFrame.clock, trail:[]} : st;
-    renderer.draw(view, screen, best, {charge:input.charge(), difficulty, select:selection, cupResult, career, newBadges});
-  }
+    const rf = st.replayFrame; const view = st.phase === 'replay' && rf
+      ? {...st, players:rf.players, referee:rf.referee, ball:rf.ball, score:rf.score, shots:rf.shots, stats:rf.stats, momentum:rf.momentum, clock:rf.clock, trail:[]} : st;
+    draw(view); }
   document.addEventListener('visibilitychange', () => {
     if (document.hidden && screen === SCREEN_PLAY) { screen = SCREEN_PAUSED; announce('Paused.'); } });
   announce('Sunset Strikers. 1/2/3 difficulty, Enter picks team.'); requestAnimationFrame(frame);

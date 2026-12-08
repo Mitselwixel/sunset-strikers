@@ -1,19 +1,15 @@
-
-import { BADGES, BALL, CELEBRATION_SECONDS, COMMENTARY, CUP_ROUNDS, DIFFICULTY, FIELD, FONT, FORMATIONS, GOAL, MATCH_SECONDS, MOTES, PALETTE, PITCH, PLAYER, RAIN, STAMINA, TACTICS, TEAM, TEAMS, TIMES, TOAST, TRAIL, VENUES, WEATHERS, normalizeCareer, playerRating } from './config.js';
-import { createRandom } from './random.js';
-
+import {BADGES, BALL, CELEBRATION_SECONDS, COMMENTARY, CUP_ROUNDS, DIFFICULTY, FIELD, FONT, FORMATIONS, GOAL, MATCH_SECONDS, MOTES, PALETTE, PITCH, PLAYER, RAIN, STAMINA, TACTICS, TEAM, TEAMS, TIMES, TOAST, TRAIL, VENUES, WEATHERS, normalizeCareer, playerRating} from './config.js';
+import {createRandom} from './random.js';
 export const SCREEN_TITLE = 'title'; export const SCREEN_SELECT = 'select';
 export const SCREEN_PLAY = 'play'; export const SCREEN_PAUSED = 'paused';
 export const SCREEN_OVER = 'over';
 function venueOf(v) { return VENUES[(v && v.time) || 'sunset'] || VENUES.sunset; }
 function teamOf(state, side) {
-  return side === 'home' ? (state.homeTeam || TEAM.home) : (state.awayTeam || TEAM.away);
-}
+  return side === 'home' ? (state.homeTeam || TEAM.home) : (state.awayTeam || TEAM.away); }
 function easeOutCubic(t) { return 1 - Math.pow(1 - t, 3); }
-function fmtClock(seconds) {
-  const s = Math.max(0, Math.floor(seconds));
-  return `${String(Math.floor(s / 60)).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}`;
-}
+function fmtClock(seconds) { const s = Math.max(0, Math.floor(seconds));
+  const pad = (n) => String(n).padStart(2, '0');
+  return `${pad(Math.floor(s / 60))}:${pad(s % 60)}`; }
 
 export function createRenderer(canvas) {
   const ctx = canvas.getContext('2d');
@@ -22,15 +18,11 @@ export function createRenderer(canvas) {
   let cam = null; let camZoom = 1;
   const camY = (y, screenY) => (cam ? Math.max(y, cam.y + (screenY - 360) / camZoom) : y);
   const selectRegions = [];
-
   const crowd = [];
-  {
-    const rnd = createRandom(20261207);
+  { const rnd = createRandom(20261207);
     const colours = ['#d8d2c4', '#b85c4a', '#5577a8', '#c9a84c', '#6f9a5f', '#b47a96', '#7767a8', '#e6e0d2'];
-    const seat = (x, y, s) => {
-      if (rnd() < 0.16) return;
-      crowd.push({ x: x + rnd() * 3, y: y + rnd() * 2, s, c: colours[Math.floor(rnd() * colours.length)], ph: rnd() * Math.PI * 2 });
-    };
+    const seat = (x, y, s) => { if (rnd() < 0.16) return;
+      crowd.push({x:x + rnd() * 3, y:y + rnd() * 2, s, c:colours[Math.floor(rnd() * colours.length)], ph:rnd() * Math.PI * 2}); };
     for (let r = 0; r < 6; r += 1) for (let x = 14; x < FIELD.width - 8; x += 12) seat(x + (r % 2) * 6, 14 + r * 11, 0.72 + r * 0.06);
     for (let r = 0; r < 4; r += 1) for (let x = 14; x < FIELD.width - 8; x += 12) seat(x + (r % 2) * 6, 670 + r * 11, 0.9 + r * 0.05);
     for (let r = 0; r < 5; r += 1) for (let y = PITCH.y + 6; y < PITCH.y + PITCH.height - 4; y += 11) {
@@ -39,32 +31,24 @@ export function createRenderer(canvas) {
     }
   }
 
-  function resize() {
-    dpr = Math.min(window.devicePixelRatio || 1, 2);
+  function resize() { dpr = Math.min(window.devicePixelRatio || 1, 2);
     const w = window.innerWidth; const h = window.innerHeight;
     canvas.width = Math.round(w * dpr); canvas.height = Math.round(h * dpr);
     canvas.style.width = `${w}px`; canvas.style.height = `${h}px`;
     scale = Math.min(w / FIELD.width, h / FIELD.height);
-    ox = (w - FIELD.width * scale) / 2; oy = (h - FIELD.height * scale) / 2;
-  }
+    ox = (w - FIELD.width * scale) / 2; oy = (h - FIELD.height * scale) / 2; }
   window.addEventListener('resize', resize); resize();
   function toLogical(clientX, clientY) {
-    return { x: (clientX - ox) / scale, y: (clientY - oy) / scale };
-  }
-  function roundRect(x, y, w, h, r) {
-    ctx.beginPath(); ctx.moveTo(x + r, y);
+    return {x:(clientX - ox) / scale, y:(clientY - oy) / scale}; }
+  function roundRect(x, y, w, h, r) { ctx.beginPath(); ctx.moveTo(x + r, y);
     ctx.arcTo(x + w, y, x + w, y + h, r); ctx.arcTo(x + w, y + h, x, y + h, r);
-    ctx.arcTo(x, y + h, x, y, r); ctx.arcTo(x, y, x + w, y, r); ctx.closePath();
-  }
+    ctx.arcTo(x, y + h, x, y, r); ctx.arcTo(x, y, x + w, y, r); ctx.closePath(); }
   function fillRound(x, y, w, h, r) { roundRect(x, y, w, h, r); ctx.fill(); }
   function strokeRound(x, y, w, h, r) { roundRect(x, y, w, h, r); ctx.stroke(); }
   function panel(x, y, w, h, r = 10, bg = PALETTE.panel, edge = '#ffffff40') {
     fill(bg); fillRound(x, y, w, h, r);
-    if (edge) { stroke(edge); lw(1); ctx.stroke(); }
-  }
-
-  function fill(c) { ctx.fillStyle = c; }
-  function stroke(c) { ctx.strokeStyle = c; }
+    if (edge) { stroke(edge); lw(1); ctx.stroke(); } }
+  function fill(c) { ctx.fillStyle = c; } function stroke(c) { ctx.strokeStyle = c; }
   function lw(n) { ctx.lineWidth = n; }
   function ell(x, y, rx, ry) { ctx.beginPath(); ctx.ellipse(x, y, rx, ry, 0, 0, Math.PI * 2); ctx.fill(); }
   function font(size, bold) { ctx.font = `${bold ? 'bold ' : ''}${size}px ${FONT}`; }
@@ -167,21 +151,21 @@ export function createRenderer(canvas) {
     const c = normalizeCareer(raw);
     const stripG = ctx.createLinearGradient(x, y, x + w, y);
     stripG.addColorStop(0, '#ffd16626'); stripG.addColorStop(0.55, '#ffffff0d'); stripG.addColorStop(1, '#37b6a826');
-    fill(stripG); fillRound(x, y, w, 36, 9);
+    fill(stripG); fillRound(x, y, w, 40, 9);
     stroke('#ffd16673'); lw(1); ctx.stroke(); align('left');
-    fill(PALETTE.banner); font(13, 1); text('CAREER CABINET', x + 14, y + 19);
+    fill(PALETTE.banner); font(13, 1); text('CAREER CABINET', x + 14, y + 21);
     fill(PALETTE.text); font(14, 1);
     text(c.matches
       ? `${c.matches} played · ${c.wins}W ${c.draws}D ${c.losses}L · ${c.gf}–${c.ga} goals · ${c.cups} cup${c.cups === 1 ? '' : 's'} · ${c.cleanSheets} clean sheets`
-      : 'First cup run — badges saved between visits', x + 150, y + 19);
+      : 'First cup run — badges saved between visits', x + 150, y + 21);
     BADGES.forEach((badge, i) => {
-      const bx = x + w - 320 + i * 56;
+      const bx = x + w - 330 + i * 58;
       const owned = c.badges.includes(badge.id);
-      fill(owned ? '#ffd166' : '#ffffff24'); disc(bx, y + 11, 10);
-      fill(owned ? '#1c2430' : PALETTE.muted); font(10, 1); align('center');
-      text(badge.mark, bx, y + 12);
-      fill(owned ? PALETTE.banner : PALETTE.muted); font(8.5, 1);
-      text(badge.label.toUpperCase().replace('CHAMPION', 'CHAMP'), bx, y + 29);
+      fill(owned ? '#ffd166' : '#ffffff24'); disc(bx, y + 13, 11);
+      fill(owned ? '#1c2430' : PALETTE.muted); font(11, 1); align('center');
+      text(badge.mark, bx, y + 14);
+      fill(owned ? PALETTE.banner : PALETTE.muted); font(9.5, 1);
+      text(badge.label.toUpperCase().replace('CHAMPION', 'CHAMP'), bx, y + 32);
     });
     align('left');
   }
@@ -651,8 +635,7 @@ export function createRenderer(canvas) {
   }
 
   function drawScoreboard(state) {
-    const w = 560; const h = 56;
-    const x = (FIELD.width - w) / 2; const y = 10;
+    const w = 560; const h = 56; const x = (FIELD.width - w) / 2; const y = 10;
     const sbG = ctx.createLinearGradient(x, y, x + w, y + h);
     sbG.addColorStop(0, '#10251add'); sbG.addColorStop(0.5, '#08140df2'); sbG.addColorStop(1, '#10251add');
     panel(x, y, w, h, 12, sbG, '#ffd16666');
@@ -669,23 +652,18 @@ export function createRenderer(canvas) {
     fill(aw.colour); rect(x + w - 150, y + 48, 80, 3);
     if (state.phase !== 'over') {
       fill('#0a1a12e0'); fillRound(x + w / 2 - 54, y + h + 6, 108, 28, 14);
-      stroke('#ffffff33'); ctx.stroke();
-      fill(PALETTE.text); font(18, 1); align('center');
+      stroke('#ffffff33'); ctx.stroke(); fill(PALETTE.text); font(18, 1); align('center');
       text(fmtClock(MATCH_SECONDS - state.clock), x + w / 2, y + h + 21);
       const elapsed = 1 - state.clock / MATCH_SECONDS;
       fill('#ffffff2e'); rect(x + w / 2 - 60, y + h + 44, 120, 4);
-      fill(PALETTE.banner); rect(x + w / 2 - 60, y + h + 44, 120 * Math.min(1, elapsed), 4);
-    }
-  }
-
+      fill(PALETTE.banner); rect(x + w / 2 - 60, y + h + 44, 120 * Math.min(1, elapsed), 4); } }
   function centrePanel(title, lines, accent) {
     const w = 560; const h = 92 + lines.length * 34;
     const x = (FIELD.width - w) / 2; const y = (FIELD.height - h) / 2;
     panel(x, y, w, h, 14, PALETTE.panel, accent || '#ffffff40'); align('center');
     fill(accent || PALETTE.text); font(40, 1); text(title, FIELD.width / 2, y + 52);
     fill(PALETTE.text); font(17);
-    lines.forEach((line, i) => text(line, FIELD.width / 2, y + 102 + i * 34));
-  }
+    lines.forEach((line, i) => text(line, FIELD.width / 2, y + 102 + i * 34)); }
 
   function drawMatchStats(state) {
     const st = state.stats;
@@ -735,14 +713,15 @@ export function createRenderer(canvas) {
     const edge = (state.score.home - state.score.away) * (0.55 + late * 1.25)
       + (st.xg.home - st.xg.away) * 0.45 + swing * 0.22;
     const winPct = Math.round(100 / (1 + Math.exp(-edge)));
-    const barX = 112; const barW = 150;
+    const barX = 112; const barW = 104;
     fill('#ffffff29'); rect(barX, 98, barW, 8);
     fill(swing >= 0 ? teamOf(state, 'home').colour : teamOf(state, 'away').colour);
     if (swing >= 0) rect(barX + barW / 2, 98, (barW / 2) * swing, 8);
     else rect(barX + barW / 2 + (barW / 2) * swing, 98, (barW / 2) * -swing, 8);
     fill('#ffffff'); rect(barX + barW / 2 - 1, 96, 2, 12);
     fill(PALETTE.banner); font(11, 1); align('right');
-    text(`${teamOf(state, 'home').short} WIN ${winPct}%`, 334, 102);
+    const skills = (side) => [...state.players, ...(state.departed || [])].filter((p) => p.team === side).reduce((n, p) => n + (p.stats.skills || 0), 0);
+    text(`${teamOf(state, 'home').short} WIN ${winPct}% · SKILLS ${skills('home')}–${skills('away')}`, 334, 102);
   }
 
   function drawTicker(state) {
@@ -761,10 +740,8 @@ export function createRenderer(canvas) {
     ctx.restore();
   }
 
-  function fmtMatchTime(seconds) {
-    const s = Math.max(0, Math.floor(seconds));
-    return `${Math.floor(s / 60)}'${String(s % 60).padStart(2, '0')}"`;
-  }
+  function fmtMatchTime(seconds) { const s = Math.max(0, Math.floor(seconds));
+    return `${Math.floor(s / 60)}'${String(s % 60).padStart(2, '0')}"`; }
 
   function drawFullTime(state, best, cupResult, career, newBadges) {
     const st = state.stats;
@@ -854,21 +831,21 @@ export function createRenderer(canvas) {
       text(r.toFixed(1), leftX + 272, y + 456 + i * 20);
       align('left');
     });
-    const momY = y + 520;
-    fill(PALETTE.muted); font(13, 1); text('MOMENTUM', leftX, momY);
-    const momX = leftX; const momW = 272; const momH = 38; const momTop = momY + 10;
-    fill('#ffffff0f'); rect(momX, momTop, momW, momH);
-    stroke('#ffffff59'); seg(momX, momTop + momH / 2, momX + momW, momTop + momH / 2);
-    const bins = state.momentum || [];
-    const peak = Math.max(1, ...bins.map((v) => Math.abs(v)));
-    const bw = momW / Math.max(1, bins.length);
-    bins.forEach((v, i) => {
-      const bh = (Math.abs(v) / peak) * (momH / 2 - 4);
-      fill(v >= 0 ? home.colour : away.colour);
-      rect(momX + i * bw + 1, v >= 0 ? momTop + momH / 2 - bh : momTop + momH / 2, Math.max(2, bw - 2), Math.max(1, bh));
+    const momY = y + 512;
+    fill(PALETTE.muted); font(13, 1); text('KEY MOMENTS', leftX, momY);
+    const moments = (state.moments || []).slice(-3);
+    if (moments.length) moments.forEach((moment, i) => {
+      const my = momY + 20 + i * 19;
+      fill(teamOf(state, moment.team).colour); disc(leftX + 6, my - 1, 5);
+      fill(PALETTE.banner); font(13, 1); text(fmtMatchTime(moment.at), leftX + 20, my);
+      fill(PALETTE.text); font(13, 1); text(moment.text, leftX + 72, my);
     });
-    fill(PALETTE.muted); font(12); text(home.short, momX, momTop + momH + 14);
-    align('right'); text(away.short, momX + momW, momTop + momH + 14); align('left');
+    else { fill(PALETTE.text); font(13); text('No goals, cards or nutmegs yet', leftX, momY + 22); }
+    const momX = leftX; const momW = 272; const momH = 12; const momTop = momY + 72;
+    fill('#ffffff0f'); rect(momX, momTop, momW, momH);
+    const bins = state.momentum || []; const peak = Math.max(1, ...bins.map((v) => Math.abs(v))); const bw = momW / Math.max(1, bins.length);
+    bins.forEach((v, i) => { const bh = (Math.abs(v) / peak) * 2; fill(v >= 0 ? home.colour : away.colour);
+      rect(momX + i * bw + 1, v >= 0 ? momTop + 6 - bh : momTop + 6, Math.max(2, bw - 2), Math.max(1, bh)); });
     const centreX = x + 500; align('center');
     fill(PALETTE.muted); font(14, 1); text('MATCH CENTRE', centreX, y + 156);
     rows.forEach((row, i) => {
@@ -1055,7 +1032,7 @@ export function createRenderer(canvas) {
     if (pick.row === 4) focusBox(538, venY - 6, 184);
     fill(PALETTE.muted); font(13); align('left');
     text(`${TIMES[timeIdx].label} · ${WEATHERS[rainIdx].label}`, 716, venY + 12);
-    drawCareerStrip(career, 104, py + 538, 1072);
+    drawCareerStrip(career, 104, py + 534, 1072);
     const kbX = (FIELD.width - 320) / 2; const kbY = py + 578; const kbW = 320; const kbH = 42;
     fill(pick.row === 5 ? '#ffd166' : '#e8b64c'); fillRound(kbX, kbY, kbW, kbH, 12);
     if (pick.row === 5) {
@@ -1139,11 +1116,15 @@ export function createRenderer(canvas) {
       seg(pf.targetX - 7, pf.targetY - 7, pf.targetX + 7, pf.targetY + 7);
       seg(pf.targetX + 7, pf.targetY - 7, pf.targetX - 7, pf.targetY + 7);
     }
-    if (state.skillFx && state.time - state.skillFx.born < 0.55) {
+    if (state.skillFx && state.time - state.skillFx.born < 0.9) {
       const age = state.time - state.skillFx.born;
-      ctx.globalAlpha = 1 - age / 0.55;
+      ctx.globalAlpha = Math.max(0, 1 - age / 0.9);
       stroke(state.skillFx.colour); lw(3);
       ctx.beginPath(); ctx.ellipse(state.skillFx.x, state.skillFx.y + 16, 18 + age * 70, 8 + age * 28, 0, 0, Math.PI * 2); ctx.stroke();
+      if (state.skillFx.label) { font(15, 1); align('center'); ctx.textBaseline = 'middle';
+        const w = ctx.measureText(state.skillFx.label).width + 24; const y = Math.max(126, state.skillFx.y - 86 - age * 18);
+        fill('#08140de6'); fillRound(state.skillFx.x - w / 2, y - 13, w, 26, 13); stroke(state.skillFx.colour); lw(2); ctx.stroke();
+        fill(PALETTE.banner); text(state.skillFx.label, state.skillFx.x, y + 1); }
       ctx.globalAlpha = 1;
     }
     drawTrail(state.trail);

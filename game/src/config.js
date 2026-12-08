@@ -42,9 +42,9 @@ export const FORMATION = [{role:'GK',x:0.03,y:0.5},{role:'DF',x:0.28,y:0.26},{ro
   {role:'FW',x:0.55,y:0.32},{role:'FW',x:0.55,y:0.68}];
 export const FORMATIONS = [{id:'442', label:'2-2', tag:'Balanced', desc:'Two defenders, two forwards — compact and familiar.', slots:FORMATION},
   {id:'433', label:'1-2-1', tag:'Attacking', desc:'One defender, two midfielders, one striker.',
-    slots:[{role:'GK',x:0.03,y:0.5},{role:'DF',x:0.22,y:0.5},{role:'MF',x:0.45,y:0.28},{role:'MF',x:0.45,y:0.72},{role:'FW',x:0.62,y:0.5}]},
+    slots:[FORMATION[0],{role:'DF',x:0.22,y:0.5},{role:'MF',x:0.45,y:0.28},{role:'MF',x:0.45,y:0.72},{role:'FW',x:0.62,y:0.5}]},
   {id:'352', label:'3-1', tag:'Defensive', desc:'Three defenders, one striker to hold up.',
-    slots:[{role:'GK',x:0.03,y:0.5},{role:'DF',x:0.24,y:0.24},{role:'DF',x:0.24,y:0.5},{role:'DF',x:0.24,y:0.76},{role:'FW',x:0.55,y:0.5}]}];
+    slots:[FORMATION[0],{role:'DF',x:0.24,y:0.24},{role:'DF',x:0.24,y:0.5},{role:'DF',x:0.24,y:0.76},{role:'FW',x:0.55,y:0.5}]}];
 export const TACTICS = [{id:'attacking',label:'Attacking',desc:'Players push up, shots fly earlier.',ahead:260,shootP:0.85,rangeMul:1.15},
   {id:'balanced',label:'Balanced',desc:'Hold the shape, pick the moment.',ahead:190,shootP:0.75,rangeMul:1},
   {id:'defensive',label:'Defensive',desc:'Stay compact, shoot only when sure.',ahead:120,shootP:0.6,rangeMul:0.85}];
@@ -52,9 +52,10 @@ export const COMMENTARY = {hold:3.5};
 export const PALETTE = {line:'#ffffffd9',net:'#ffffff8c',post:'#f4f6f8',ball:'#f8f9fa',ballPanel:'#22262b',
   text:'#f4f6f8',muted:'#b9c4b0',panel:'#0a1a12d1',banner:'#ffd166',shadow:'#00000047',standDark:'#0d1f14'};
 export function playerRating(p) {
-  const s = p.stats || {}; const raw = 6 + (s.goals || 0) * 1.05 + (s.onTarget || 0) * 0.22 + (s.xg || 0) * 0.45
-    + (s.passes || 0) * 0.04 + (s.tackles || 0) * 0.18 + (s.saves || 0) * 0.35
-    + (s.skills || 0) * 0.14 - (s.fouls || 0) * 0.14 - (s.cards || 0) * 0.7;
+  const s = p.stats || {}; let raw = 6;
+  const weights = {goals:1.05, onTarget:0.22, xg:0.45, passes:0.04, tackles:0.18, saves:0.35,
+    skills:0.14, fouls:-0.14, cards:-0.7};
+  for (const k in weights) raw += (s[k] || 0) * weights[k];
   return Math.max(4, Math.min(10, raw)); }
 export const FONT = 'system-ui, -apple-system, "Segoe UI", sans-serif';
 export const BEST_KEY = 'sunset-strikers.best'; export const CUP_KEY = 'sunset-strikers.cup';
@@ -65,10 +66,10 @@ export const BADGES = [{id:'first-win', label:'First Win', mark:'★'}, {id:'cle
 export function blankCareer() { return {matches:0, wins:0, draws:0, losses:0, gf:0, ga:0, cups:0, cleanSheets:0, badges:[]}; }
 export function normalizeCareer(raw) {
   const c = blankCareer(); if (!raw || typeof raw !== 'object') return c;
-  for (const k of Object.keys(c)) { if (k !== 'badges') c[k] = Math.max(0, Math.floor(Number(raw[k]) || 0)); }
+  for (const k of Object.keys(c)) if (k !== 'badges') c[k] = Math.max(0, Math.floor(Number(raw[k]) || 0));
   const valid = new Set(BADGES.map((b) => b.id));
-  c.badges = [...new Set(Array.isArray(raw.badges) ? raw.badges.filter((id) => valid.has(id)) : [])]; return c;
-}
+  c.badges = [...new Set(Array.isArray(raw.badges) ? raw.badges.filter((id) => valid.has(id)) : [])];
+  return c; }
 export function applyCareerResult(raw, result) {
   const career = normalizeCareer(raw); const {home, away} = result.score;
   career.matches += 1; career.gf += home; career.ga += away;
@@ -78,15 +79,13 @@ export function applyCareerResult(raw, result) {
     result.comeback && home > away && 'comeback', home > away && !result.cards && result.fouls <= 1 && 'fair-play',
     result.champion && 'cup-champion'].filter(Boolean);
   const newBadges = earned.filter((id) => !career.badges.includes(id));
-  career.badges.push(...newBadges); return {career, newBadges};
-}
+  career.badges.push(...newBadges); return {career, newBadges}; }
 export const CUP_ROUNDS = [{id:'quarter-final', label:'Quarter-final', short:'QF'},
   {id:'semi-final', label:'Semi-final', short:'SF'}, {id:'final', label:'Final', short:'FINAL'}];
 export function nextCupRound(round, score) {
   const current = Math.max(0, Math.min(CUP_ROUNDS.length - 1, round || 0));
-  if (score.home > score.away) { return current === CUP_ROUNDS.length - 1
-    ? {round:0, outcome:'champion', champion:true} : {round:current + 1, outcome:'advanced', champion:false}; }
+  if (score.home > score.away) return current === CUP_ROUNDS.length - 1
+    ? {round:0, outcome:'champion', champion:true} : {round:current + 1, outcome:'advanced', champion:false};
   if (score.home === score.away) return {round:current, outcome:'draw', champion:false};
-  return {round:0, outcome:'eliminated', champion:false};
-}
+  return {round:0, outcome:'eliminated', champion:false}; }
 export const ANALYTICS = {momentumBins:24};
