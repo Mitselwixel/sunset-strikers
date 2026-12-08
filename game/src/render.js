@@ -3,7 +3,7 @@
 // colour. Flat shapes and canvas text for the HUD and the panels. The crowd dots are
 // placed once at boot from a seeded shuffle, so they never flicker between frames.
 
-import { BALL, FIELD, FONT, GOAL, MATCH_SECONDS, PALETTE, PITCH, PLAYER, TEAM } from './config.js';
+import { BALL, DIFFICULTY, FIELD, FONT, GOAL, MATCH_SECONDS, PALETTE, PITCH, PLAYER, TEAM } from './config.js';
 import { createRandom } from './random.js';
 
 export const SCREEN_TITLE = 'title';
@@ -19,6 +19,14 @@ function fmtClock(seconds) {
 export function createRenderer(canvas) {
   const ctx = canvas.getContext('2d');
   let scale = 1; let ox = 0; let oy = 0; let dpr = 1;
+  // Game feel (game-dna E-05 hit-stop-shake-flash): trauma-based screen shake
+  // and a goal flash, both decaying every frame they are drawn. The shake is
+  // a linear decay over a fixed frame count with a swinging direction and
+  // whole-pixel offsets; the HUD is drawn after the shake, never shaken.
+  let shakeAmp = 0;
+  let shakeFrame = 0;
+  let shakeLen = 0;
+  let flashFrames = 0;
 
   // The crowd: dots in the stands ring around the pitch, each with a fixed seat and a
   // shirt colour, plus a phase so the wave rolls through them over time.
@@ -304,9 +312,23 @@ export function createRenderer(canvas) {
     });
   }
 
-  function draw(state, screen, best) {
+  function draw(state, screen, best, ui) {
+    const uiInfo = ui || {};
     ctx.setTransform(dpr * scale, 0, 0, dpr * scale, dpr * ox, dpr * oy);
     ctx.clearRect(-ox / scale, -oy / scale, FIELD.width + (2 * ox) / scale, FIELD.height + (2 * oy) / scale);
+    // Backdrop for the strip a shake leaves uncovered at one edge.
+    ctx.fillStyle = PALETTE.standDark;
+    ctx.fillRect(-ox / scale, -oy / scale, FIELD.width + (2 * ox) / scale, FIELD.height + (2 * oy) / scale);
+    // Screen shake, play field only: amplitude decays linearly over shakeLen
+    // frames, swinging direction every two frames, whole pixels only.
+    ctx.save();
+    if (shakeFrame < shakeLen && shakeAmp > 0) {
+      const a = Math.max(1, Math.round(shakeAmp * (1 - shakeFrame / shakeLen)));
+      const sx = a * (shakeFrame % 4 < 2 ? 1 : -1);
+      const sy = a >= 2 ? ((shakeFrame % 2 === 0 ? 1 : -1) * Math.max(1, a >> 1)) : 0;
+      ctx.translate(sx, sy);
+      shakeFrame += 1;
+    } else { shakeAmp = 0; shakeFrame = 0; shakeLen = 0; }
     drawStands(state.time);
     drawPitch();
     drawGoals();
@@ -315,6 +337,26 @@ export function createRenderer(canvas) {
     for (const p of players) drawPlayer(p, screen === SCREEN_PLAY && state.players[state.controlled] === p);
     drawBall(state.ball);
     drawParticles(state.particles);
+    // Charge bar over the controlled player while a shot is being held.
+    if (screen === SCREEN_PLAY && uiInfo.charge > 0) {
+      const cp = state.players[state.controlled];
+      if (cp) {
+        const bw = 64; const bh = 7;
+        const bx = cp.x - bw / 2; const by = cp.y - PLAYER.radius - 26;
+        ctx.fillStyle = 'rgba(0,0,0,0.55)';
+        ctx.fillRect(bx - 1, by - 1, bw + 2, bh + 2);
+        ctx.fillStyle = uiInfo.charge > 0.85 ? '#ff5a3c' : uiInfo.charge > 0.5 ? '#ffd166' : '#7ec850';
+        ctx.fillRect(bx, by, bw * Math.min(1, uiInfo.charge), bh);
+      }
+    }
+    ctx.restore();
+    // Goal flash (game-dna E-05 finisher wash): 2 frames, 0.7 then 0.35,
+    // over the field only — the scoreboard and banners below never flash.
+    if (flashFrames > 0) {
+      ctx.fillStyle = `rgba(255, 214, 130, ${flashFrames === 2 ? 0.7 : 0.35})`;
+      ctx.fillRect(0, 0, FIELD.width, FIELD.height);
+      flashFrames -= 1;
+    }
 
     if (screen === SCREEN_TITLE) {
       ctx.fillStyle = 'rgba(8, 20, 13, 0.62)';
@@ -342,6 +384,9 @@ export function createRenderer(canvas) {
       ctx.font = `18px ${FONT}`;
       ctx.fillText('WASD / arrows — move     Space — shoot     X — pass     Shift — sprint', FIELD.width / 2, 330);
       ctx.fillText('Click — shoot towards the pointer     P — pause     M — mute', FIELD.width / 2, 358);
+      ctx.fillStyle = PALETTE.banner;
+      ctx.font = `bold 20px ${FONT}`;
+      ctx.fillText(`Difficulty: ${DIFFICULTY[uiInfo.difficulty || 'normal'].label}  —  press 1 Amateur · 2 Pro · 3 Legend`, FIELD.width / 2, 392);
       ctx.fillStyle = PALETTE.text;
       ctx.font = `bold 22px ${FONT}`;
       ctx.fillText('Press Enter or click to kick off', FIELD.width / 2, 420);
@@ -384,5 +429,18 @@ export function createRenderer(canvas) {
     }
   }
 
-  return { draw, toLogical };
+  return {
+    draw,
+    toLogical,
+    /** Trauma-based shake: the biggest recent hit wins, then it decays. */
+    shake(mag) {
+      if (mag > shakeAmp) {
+        shakeAmp = mag;
+        shakeLen = mag >= 10 ? 18 : 10;
+        shakeFrame = 0;
+      }
+    },
+    /** Full goal flash; two frames, 0.7 then 0.35. */
+    flash() { flashFrames = 2; },
+  };
 }

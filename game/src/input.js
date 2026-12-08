@@ -8,6 +8,8 @@ export const ACTION_SHOOT = 4;
 export const ACTION_PASS = 8;
 export const ACTION_MUTE = 16;
 
+import { SHOT } from './config.js';
+
 const MOVE_KEYS = {
   ArrowUp: [0, -1], KeyW: [0, -1],
   ArrowDown: [0, 1], KeyS: [0, 1],
@@ -19,6 +21,22 @@ export function createInput(canvas, toLogical) {
   const held = new Set();
   let actions = 0;
   let pointer = null; // {x, y} in logical pitch coordinates, or null
+  // Charge shot (Touchline): holding shoot builds power over SHOT.chargeTime.
+  let chargeStart = 0; // performance.now() when the hold began, 0 when not held
+  let shootCharge = SHOT.minCharge; // power of the last released shot, 0..1
+  let difficultyPick = null; // 'easy' | 'normal' | 'hard' when 1/2/3 is pressed
+
+  function chargePower() {
+    if (!chargeStart) return 0;
+    return Math.min(1, (performance.now() - chargeStart) / (SHOT.chargeTime * 1000));
+  }
+  function beginCharge() { if (!chargeStart) chargeStart = performance.now(); }
+  function releaseCharge() {
+    if (!chargeStart) return;
+    shootCharge = Math.max(SHOT.minCharge, chargePower());
+    chargeStart = 0;
+    actions |= ACTION_SHOOT;
+  }
 
   function key(e, down) {
     if (MOVE_KEYS[e.code]) {
@@ -30,12 +48,20 @@ export function createInput(canvas, toLogical) {
       if (down) held.add(e.code); else held.delete(e.code);
       return;
     }
+    if (e.code === 'Space' || e.code === 'KeyJ') {
+      if (down) { if (!e.repeat) beginCharge(); }
+      else releaseCharge();
+      e.preventDefault();
+      return;
+    }
     if (!down) return;
-    if (e.code === 'Space' || e.code === 'KeyJ') { actions |= ACTION_SHOOT; e.preventDefault(); }
-    else if (e.code === 'KeyX' || e.code === 'KeyK') { actions |= ACTION_PASS; }
+    if (e.code === 'KeyX' || e.code === 'KeyK') { actions |= ACTION_PASS; }
     else if (e.code === 'Enter') { actions |= ACTION_CONFIRM; }
     else if (e.code === 'KeyP' || e.code === 'Escape') { actions |= ACTION_PAUSE; }
     else if (e.code === 'KeyM') { actions |= ACTION_MUTE; }
+    else if (e.code === 'Digit1') { difficultyPick = 'easy'; }
+    else if (e.code === 'Digit2') { difficultyPick = 'normal'; }
+    else if (e.code === 'Digit3') { difficultyPick = 'hard'; }
   }
   window.addEventListener('keydown', (e) => key(e, true));
   window.addEventListener('keyup', (e) => key(e, false));
@@ -47,6 +73,7 @@ export function createInput(canvas, toLogical) {
   canvas.addEventListener('pointermove', trackPointer);
   canvas.addEventListener('pointerdown', (e) => {
     trackPointer(e);
+    shootCharge = 0.5; // a click is a quick shot, not a charged one
     actions |= ACTION_CONFIRM | ACTION_SHOOT;
   });
 
@@ -62,6 +89,12 @@ export function createInput(canvas, toLogical) {
     },
     sprint() { return held.has('ShiftLeft') || held.has('ShiftRight'); },
     pointer() { return pointer; },
+    /** Live charge 0..1 while the shoot key is held (for the power bar). */
+    charge() { return chargePower(); },
+    /** Power of the last released shot, 0..1 (read with the shoot action). */
+    shootCharge() { return shootCharge; },
+    /** Difficulty picked with 1/2/3, once — null when nothing was picked. */
+    takeDifficulty() { const d = difficultyPick; difficultyPick = null; return d; },
     takeActions() {
       const taken = actions;
       actions = 0;

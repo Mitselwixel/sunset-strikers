@@ -34,10 +34,54 @@ export const BALL = {
   radius: 10,
   /** Rolling friction, per second (velocity *= exp(-friction * dt)). */
   friction: 1.05,
+  /** Ground friction, per second — a rolling ball slows down fast. */
+  groundFriction: 1.33,
+  /** Air friction, per second — a lofted ball keeps almost all of its pace. */
+  airFriction: 0.15,
+  /** How fast ball spin dies, per second (spin *= exp(-spinDecay * dt)). */
+  spinDecay: 2.77,
+  /** Magnus: lateral acceleration per unit of spin and speed (1/s^2). */
+  magnus: 0.35,
   /** Speed below which the ball counts as loose for a trap. */
   trapSpeed: 240,
   maxSpeed: 900,
 };
+
+/** Charge-shot tuning: holding shoot builds power over CHARGE_TIME seconds. */
+export const SHOT = {
+  minPower: 420,
+  maxPower: 780,
+  chargeTime: 0.6,
+  /** A tap still leaves with at least this much charge (0..1). */
+  minCharge: 0.32,
+};
+
+/** Game-feel tuning (game-dna: shake, hit-stop, flash). */
+export const FEEL = {
+  shakeGoal: 11,
+  shakeShot: 4,
+  hitStopKick: 0.05,
+  hitStopGoal: 0.12,
+  flashGoal: 0.5,
+};
+
+/**
+ * Difficulty, after Touchline's table: the dial only ever moves the opposition
+ * (Azure Rovers). Home (Ember FC) always plays at ALLY_SKILL, so the player
+ * feels the difference instead of their own team changing under them.
+ * speed: movement multiplier. decide: AI think interval, seconds.
+ * aim: shot spread, px. shootRange: how close to shoot, px. press: chase speed.
+ * gkPredict: goalkeeper prediction time, seconds (Predicted = Current + v * t).
+ * chasers: how many outfielders press the ball at once.
+ */
+export const DIFFICULTY = {
+  easy: { label: 'Amateur', speed: 0.9, decide: 0.28, aim: 46, shootRange: 340, press: 0.85, gkPredict: 0.10, chasers: 2 },
+  normal: { label: 'Pro', speed: 0.98, decide: 0.24, aim: 30, shootRange: 350, press: 0.9, gkPredict: 0.22, chasers: 2 },
+  hard: { label: 'Legend', speed: 1.05, decide: 0.17, aim: 18, shootRange: 400, press: 1.05, gkPredict: 0.35, chasers: 3 },
+};
+
+/** The player's own team-mates play at a fixed, competent level. */
+export const ALLY_SKILL = { speed: 0.99, decide: 0.22, aim: 28, shootRange: 350, press: 0.92, gkPredict: 0.22, chasers: 2 };
 
 export const TEAM = {
   home: { name: 'Ember FC', short: 'EMB', colour: '#ff6b35', dark: '#c73e1d', trim: '#ffd166' },

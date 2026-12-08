@@ -5,7 +5,7 @@
 //
 // ?seed=N fixes the match. ?shot=menu|play|goal|end (with &seed=N) stages that scene
 // instead of running the loop, paints it twice and sets window.__shotReady for a screenshot.
-import { BEST_KEY, STEP } from './config.js';
+import { BEST_KEY, DIFFICULTY, FEEL, STEP } from './config.js';
 import { createRandom } from './random.js';
 import { createWorld, EVENT_GOAL, EVENT_KICK, EVENT_OVER, EVENT_SAVE, EVENT_WHISTLE } from './world.js';
 import { ACTION_CONFIRM, ACTION_MUTE, ACTION_PASS, ACTION_PAUSE, ACTION_SHOOT, createInput } from './input.js';
@@ -23,7 +23,8 @@ const seed = Number.isInteger(seedParam) ? seedParam : Math.floor(Math.random() 
 
 const canvas = document.getElementById('game');
 const status = document.getElementById('status');
-const world = createWorld(createRandom(seed));
+let difficulty = 'normal';
+let world = createWorld(createRandom(seed), { difficulty });
 const renderer = createRenderer(canvas);
 const audio = createAudio();
 
@@ -61,6 +62,9 @@ function runGame() {
   let best = readBest();
   let accumulator = 0;
   let last = performance.now();
+  // Hit-stop (game-dna): the world freezes briefly on a hard kick and longer
+  // on a goal, so the impact lands before play resumes.
+  let hitStop = 0;
 
   // Screen readers (and anyone watching the page's text) hear the screen changes and goals.
   function announce(message) {
@@ -88,10 +92,17 @@ function runGame() {
   }
 
   function handleEvents(events) {
-    if (events & EVENT_KICK) audio.kick();
+    if (events & EVENT_KICK) {
+      audio.kick();
+      hitStop = Math.max(hitStop, FEEL.hitStopKick);
+      renderer.shake(FEEL.shakeShot);
+    }
     if (events & EVENT_SAVE) audio.bounce();
     if (events & EVENT_GOAL) {
       audio.cheer();
+      hitStop = Math.max(hitStop, FEEL.hitStopGoal);
+      renderer.shake(FEEL.shakeGoal);
+      renderer.flash();
       const s = world.state.score;
       announce(`Goal! Ember FC ${s.home}, Azure Rovers ${s.away}.`);
     }
@@ -101,10 +112,25 @@ function runGame() {
 
   function frame(now) {
     requestAnimationFrame(frame);
-    accumulator += Math.min((now - last) / 1000, MAX_FRAME);
+    const frameDt = Math.min((now - last) / 1000, MAX_FRAME);
     last = now;
+    if (hitStop > 0) {
+      // Frozen: the frame still draws, the world does not advance.
+      hitStop -= frameDt;
+      accumulator = 0;
+      renderer.draw(world.state, screen, best, { charge: input.charge(), difficulty });
+      return;
+    }
+    accumulator += frameDt;
     // One-shot actions are consumed here, once per frame, before the world steps.
     let actions = input.takeActions();
+    // Difficulty (1/2/3) only moves the opposition; the title shows the pick.
+    const diff = input.takeDifficulty();
+    if (diff && diff !== difficulty) {
+      difficulty = diff;
+      world.setDifficulty(diff);
+      announce(`Difficulty ${DIFFICULTY[diff].label}. Azure Rovers play ${diff === 'easy' ? 'slower and softer' : diff === 'hard' ? 'faster and sharper' : 'at full pace'}.`);
+    }
     if (actions & ACTION_MUTE) {
       const muted = audio.toggleMute();
       announce(muted ? 'Sound off.' : 'Sound on.');
@@ -140,6 +166,7 @@ function runGame() {
           sprint: input.sprint(),
           shoot: Boolean(actions & ACTION_SHOOT),
           pass: Boolean(actions & ACTION_PASS),
+          charge: input.shootCharge(),
           aimX: pointer ? pointer.x : undefined,
           aimY: pointer ? pointer.y : undefined,
         };
@@ -151,7 +178,7 @@ function runGame() {
     } else {
       accumulator = 0;
     }
-    renderer.draw(world.state, screen, best);
+    renderer.draw(world.state, screen, best, { charge: input.charge(), difficulty });
   }
 
   // Leaving the tab pauses a running game rather than letting the clock run unseen.
@@ -162,7 +189,7 @@ function runGame() {
     }
   });
 
-  announce('Sunset Strikers. Press Enter or click to kick off.');
+  announce('Sunset Strikers. Press 1, 2 or 3 for difficulty, Enter or click to kick off.');
   requestAnimationFrame(frame);
 }
 
