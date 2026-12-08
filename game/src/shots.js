@@ -2,7 +2,7 @@
 // forward from a fresh world, both teams steered by the same AI that plays the game, so
 // the frame is what a real match looks like and the same seed always gives the same frame.
 
-import { MATCH_SECONDS, STEP } from './config.js';
+import { MATCH_SECONDS, PITCH, STEP } from './config.js';
 import { SCREEN_OVER, SCREEN_PLAY, SCREEN_TITLE } from './render.js';
 
 const MENU_SECONDS = 6;
@@ -34,7 +34,14 @@ function simulate(world, until, limitSeconds, clocked) {
 export function stageShot(name, world) {
   world.reset();
   if (name === 'play') {
-    simulate(world, () => world.state.time > PLAY_SECONDS, LIMIT_SECONDS, true);
+    // Stage an attacking frame: play on until the ball is in the final third,
+    // so the shot shows a chance being made, not a midfield scrum.
+    const attacking = () => world.state.phase === 'play'
+      && world.state.time > PLAY_SECONDS
+      && world.state.ball.x > PITCH.x + PITCH.width * 0.6
+      && world.state.ball.x < PITCH.x + PITCH.width * 0.88;
+    const found = simulate(world, attacking, LIMIT_SECONDS, true);
+    if (!found) simulate(world, () => world.state.time > PLAY_SECONDS, 30, true);
     return { screen: SCREEN_PLAY, best: '' };
   }
   if (name === 'goal') {

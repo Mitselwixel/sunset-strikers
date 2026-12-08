@@ -3,7 +3,7 @@
 // colour. Flat shapes and canvas text for the HUD and the panels. The crowd dots are
 // placed once at boot from a seeded shuffle, so they never flicker between frames.
 
-import { FIELD, FONT, GOAL, MATCH_SECONDS, PALETTE, PITCH, PLAYER, TEAM } from './config.js';
+import { BALL, FIELD, FONT, GOAL, MATCH_SECONDS, PALETTE, PITCH, PLAYER, TEAM } from './config.js';
 import { createRandom } from './random.js';
 
 export const SCREEN_TITLE = 'title';
@@ -66,12 +66,36 @@ export function createRenderer(canvas) {
   }
 
   function drawStands(time) {
-    ctx.fillStyle = PALETTE.stands;
+    // Sunset sky over the stands: purple dusk melting into a warm orange
+    // horizon behind the far stand, then the dark green bowl. The name of the
+    // game is Sunset Strikers, so the sky has to say sunset.
+    const sky = ctx.createLinearGradient(0, 0, 0, FIELD.height);
+    sky.addColorStop(0, PALETTE.skyTop);
+    sky.addColorStop(0.13, PALETTE.skyHorizon);
+    sky.addColorStop(0.22, PALETTE.stands);
+    sky.addColorStop(1, PALETTE.standDark);
+    ctx.fillStyle = sky;
     ctx.fillRect(0, 0, FIELD.width, FIELD.height);
+    // Floodlight masts above the far stand, with a warm glow spilling down.
+    for (const gx of [150, FIELD.width - 150]) {
+      const glow = ctx.createRadialGradient(gx, 26, 4, gx, 26, 200);
+      glow.addColorStop(0, 'rgba(255, 224, 150, 0.5)');
+      glow.addColorStop(1, 'rgba(255, 224, 150, 0)');
+      ctx.fillStyle = glow;
+      ctx.fillRect(gx - 200, 0, 400, 230);
+      ctx.fillStyle = '#0b1a11';
+      ctx.fillRect(gx - 2.5, 12, 5, 54);
+      ctx.fillStyle = '#ffe9a8';
+      ctx.fillRect(gx - 26, 6, 52, 7);
+    }
+    // Walkway bands so the bowl reads as a stadium, not a flat border.
+    ctx.fillStyle = 'rgba(0,0,0,0.22)';
+    ctx.fillRect(0, PITCH.y - 52, FIELD.width, 6);
+    ctx.fillRect(0, PITCH.y + PITCH.height + 46, FIELD.width, 6);
     for (const fan of crowd) {
       const jump = Math.max(0, Math.sin(time * 2.2 + fan.ph)) * 2.5;
       ctx.fillStyle = fan.c;
-      ctx.fillRect(fan.x, fan.y - jump, 4, 4);
+      ctx.fillRect(fan.x, fan.y - jump, 5, 5);
     }
   }
 
@@ -178,28 +202,35 @@ export function createRenderer(canvas) {
     ctx.stroke();
     // Number.
     ctx.fillStyle = '#ffffff';
-    ctx.font = `bold 13px ${FONT}`;
+    ctx.font = `bold 16px ${FONT}`;
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
     ctx.fillText(String(p.num), p.x, p.y + 0.5);
   }
 
   function drawBall(b) {
+    const r = BALL.radius;
     const lift = b.z || 0;
     ctx.fillStyle = PALETTE.shadow;
     ctx.beginPath();
-    ctx.ellipse(b.x + 2, b.y + 5, 9 - Math.min(4, lift / 30), 4, 0, 0, Math.PI * 2);
+    ctx.ellipse(b.x + 2, b.y + 5, r + 1 - Math.min(4, lift / 30), 5, 0, 0, Math.PI * 2);
     ctx.fill();
+    // Halo so the ball reads against the green at a glance.
+    ctx.strokeStyle = 'rgba(255,255,255,0.65)';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.arc(b.x, b.y - lift, r + 2.5, 0, Math.PI * 2);
+    ctx.stroke();
     ctx.fillStyle = PALETTE.ball;
     ctx.beginPath();
-    ctx.arc(b.x, b.y - lift, 8, 0, Math.PI * 2);
+    ctx.arc(b.x, b.y - lift, r, 0, Math.PI * 2);
     ctx.fill();
     ctx.strokeStyle = PALETTE.ballPanel;
     ctx.lineWidth = 1.5;
     ctx.stroke();
     ctx.fillStyle = PALETTE.ballPanel;
     ctx.beginPath();
-    ctx.arc(b.x - 2, b.y - lift - 1, 2.4, 0, Math.PI * 2);
+    ctx.arc(b.x - 2.5, b.y - lift - 1.5, 3, 0, Math.PI * 2);
     ctx.fill();
   }
 
@@ -213,35 +244,41 @@ export function createRenderer(canvas) {
   }
 
   function drawScoreboard(state) {
-    const w = 460; const h = 44;
-    const x = (FIELD.width - w) / 2; const y = 12;
+    const w = 560; const h = 56;
+    const x = (FIELD.width - w) / 2; const y = 10;
     ctx.fillStyle = PALETTE.panel;
-    roundRect(x, y, w, h, 10);
+    roundRect(x, y, w, h, 12);
     ctx.fill();
     ctx.strokeStyle = 'rgba(255,255,255,0.25)';
     ctx.lineWidth = 1;
     ctx.stroke();
     ctx.textBaseline = 'middle';
-    ctx.font = `bold 20px ${FONT}`;
+    ctx.font = `bold 26px ${FONT}`;
     ctx.fillStyle = TEAM.home.colour;
     ctx.textAlign = 'right';
-    ctx.fillText(TEAM.home.short, x + 118, y + h / 2 + 1);
+    ctx.fillText(TEAM.home.short, x + 150, y + h / 2 + 1);
     ctx.fillStyle = PALETTE.text;
     ctx.textAlign = 'center';
     ctx.fillText(`${state.score.home}  –  ${state.score.away}`, x + w / 2, y + h / 2 + 1);
     ctx.fillStyle = TEAM.away.colour;
     ctx.textAlign = 'left';
-    ctx.fillText(TEAM.away.short, x + w - 118, y + h / 2 + 1);
-    ctx.fillStyle = PALETTE.muted;
-    ctx.font = `600 15px ${FONT}`;
+    ctx.fillText(TEAM.away.short, x + w - 150, y + h / 2 + 1);
+    // Clock in its own pill under the board, so it reads at a glance.
+    ctx.fillStyle = 'rgba(10, 26, 18, 0.88)';
+    roundRect(x + w / 2 - 54, y + h + 6, 108, 28, 14);
+    ctx.fill();
+    ctx.strokeStyle = 'rgba(255,255,255,0.2)';
+    ctx.stroke();
+    ctx.fillStyle = PALETTE.text;
+    ctx.font = `bold 18px ${FONT}`;
     ctx.textAlign = 'center';
-    ctx.fillText(fmtClock(state.clock), x + w / 2, y + h + 16);
+    ctx.fillText(fmtClock(state.clock), x + w / 2, y + h + 21);
     // Match progress bar under the clock.
     const elapsed = 1 - state.clock / MATCH_SECONDS;
     ctx.fillStyle = 'rgba(255,255,255,0.18)';
-    ctx.fillRect(x + w / 2 - 60, y + h + 26, 120, 4);
+    ctx.fillRect(x + w / 2 - 60, y + h + 44, 120, 4);
     ctx.fillStyle = PALETTE.banner;
-    ctx.fillRect(x + w / 2 - 60, y + h + 26, 120 * Math.min(1, elapsed), 4);
+    ctx.fillRect(x + w / 2 - 60, y + h + 44, 120 * Math.min(1, elapsed), 4);
   }
 
   function centrePanel(title, lines, accent) {
@@ -282,6 +319,17 @@ export function createRenderer(canvas) {
     if (screen === SCREEN_TITLE) {
       ctx.fillStyle = 'rgba(8, 20, 13, 0.62)';
       ctx.fillRect(0, 0, FIELD.width, FIELD.height);
+      // Low sun above the title: the name of the game, made visible.
+      const sun = ctx.createRadialGradient(FIELD.width / 2, 108, 6, FIELD.width / 2, 108, 210);
+      sun.addColorStop(0, 'rgba(255, 170, 70, 0.9)');
+      sun.addColorStop(0.4, 'rgba(255, 122, 61, 0.32)');
+      sun.addColorStop(1, 'rgba(255, 122, 61, 0)');
+      ctx.fillStyle = sun;
+      ctx.fillRect(0, 0, FIELD.width, FIELD.height);
+      ctx.fillStyle = '#ffb347';
+      ctx.beginPath();
+      ctx.arc(FIELD.width / 2, 108, 38, 0, Math.PI * 2);
+      ctx.fill();
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
       ctx.fillStyle = PALETTE.banner;

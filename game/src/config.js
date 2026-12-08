@@ -18,7 +18,7 @@ export const MATCH_SECONDS = 120;
 export const CELEBRATION_SECONDS = 2.6;
 
 export const PLAYER = {
-  radius: 13,
+  radius: 16,
   speed: 255,
   sprint: 335,
   accel: 2600,
@@ -31,7 +31,7 @@ export const PLAYER = {
 };
 
 export const BALL = {
-  radius: 8,
+  radius: 10,
   /** Rolling friction, per second (velocity *= exp(-friction * dt)). */
   friction: 1.05,
   /** Speed below which the ball counts as loose for a trap. */
@@ -55,9 +55,12 @@ export const FORMATION = [
 
 export const PALETTE = {
   stands: '#12291c',
-  standSeat: '#1e4a33',
-  pitchA: '#3da35d',
-  pitchB: '#379452',
+  standDark: '#0d1f14',
+  /** Sunset sky over the far stand: purple dusk melting into orange horizon. */
+  skyTop: '#3a1e3e',
+  skyHorizon: '#e2703a',
+  pitchA: '#41a55f',
+  pitchB: '#38965a',
   line: 'rgba(255,255,255,0.85)',
   net: 'rgba(255,255,255,0.55)',
   post: '#f4f6f8',
