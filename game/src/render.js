@@ -271,7 +271,7 @@ export function createRenderer(canvas) {
     font(54, 1); align('center');
     text('SUNSET CUP', FIELD.width / 2, PITCH.y + PITCH.height / 2);
     ctx.restore();
-    const boards = ['SUNSET CUP', 'EMBER FC', 'SOLAR', 'HARBOUR', 'CINDER', '5-A-SIDE'];
+    const boards = ['SUNSET CUP', 'EMBER FC', 'SOLAR', 'HARBOUR', 'CINDER', 'AZURE'];
     font(10, 1); align('center');
     for (let i = 0; i < 6; i += 1) {
       const x = PITCH.x + i * PITCH.width / 6;
@@ -297,6 +297,9 @@ export function createRenderer(canvas) {
       ctx.strokeRect(left ? x0 : x0 - 150, PITCH.y + PITCH.height / 2 - 130, 150, 260);
       ctx.strokeRect(left ? x0 : x0 - 62, PITCH.y + PITCH.height / 2 - 78, 62, 156);
       disc(x0 + dir * 104, PITCH.y + PITCH.height / 2, 4);
+      ctx.beginPath();
+      ctx.arc(x0 + dir * 104, PITCH.y + PITCH.height / 2, 62, left ? -0.74 : Math.PI - 0.74, left ? 0.74 : Math.PI + 0.74);
+      ctx.stroke();
       ctx.beginPath();
       ctx.arc(x0, PITCH.y, 14, left ? 0 : Math.PI / 2, left ? Math.PI / 2 : Math.PI);
       ctx.stroke();
@@ -330,6 +333,7 @@ export function createRenderer(canvas) {
       rect(left ? PITCH.x - 3 : PITCH.x + PITCH.width - 3, y0 - 3, 6, 6);
       rect(left ? PITCH.x - 3 : PITCH.x + PITCH.width - 3, y0 + GOAL.mouth - 3, 6, 6);
       rect(left ? PITCH.x - 3 : PITCH.x + PITCH.width - 3, y0, 6, GOAL.mouth);
+      stroke('rgba(244,246,248,0.8)'); lw(2); ctx.strokeRect(x0, y0, GOAL.depth, GOAL.mouth);
     }
   }
 
@@ -362,26 +366,31 @@ export function createRenderer(canvas) {
     ctx.save();
     ctx.translate(p.x, p.y + 21);
     ctx.scale(1.34, 1.34);
-    if (p.kickCooldown > 0.25) ctx.scale(1.08, 0.92); // kick crouch
+    if (p.kickCooldown > 0.25) ctx.scale(1.08, 0.92);
     ctx.rotate(lean);
     ctx.translate(0, bob);
     ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+    const moveX = speed > 1 ? vx / speed : 1;
+    const moveY = speed > 1 ? vy / speed : 0;
     for (const side of [-1, 1]) {
       const swing = stride * side;
-      const hipX = side * 6; const kneeX = hipX + swing * 6;
-      const footX = hipX + swing * 12 + (p.tackleIn > 0 && side === 1 ? Math.cos(p.facing || 0) * 13 : 0);
-      const footY = -Math.max(0, Math.cos(phase) * side) * 4 * run;
-      stroke(skin); lw(6.5); seg(hipX, -8, kneeX, -2);
-      stroke(team.dark); lw(5.5); seg(kneeX, -2, footX, footY);
+      const hipX = side * 6; const kneeX = hipX + swing * 6 * moveX;
+      const kneeY = -2 + swing * 3 * moveY;
+      const footX = hipX + swing * 12 * moveX + (p.tackleIn > 0 && side === 1 ? Math.cos(p.facing || 0) * 13 : 0);
+      const footY = swing * 7 * moveY - Math.max(0, Math.cos(phase) * side) * 4 * run
+        + (p.tackleIn > 0 && side === 1 ? Math.sin(p.facing || 0) * 13 : 0);
+      stroke(skin); lw(6.5); seg(hipX, -8, kneeX, kneeY);
+      stroke(team.dark); lw(5.5); seg(kneeX, kneeY, footX, footY);
       stroke(team.trim); lw(2);
-      seg(kneeX + (footX - kneeX) * 0.25, -2 + (footY + 2) * 0.25, kneeX + (footX - kneeX) * 0.45, -2 + (footY + 2) * 0.45);
+      seg(kneeX + (footX - kneeX) * 0.25, kneeY + (footY - kneeY) * 0.25, kneeX + (footX - kneeX) * 0.45, kneeY + (footY - kneeY) * 0.45);
       fill('#14171c'); ell(footX + 2.5, footY, 6, 3);
       fill(team.trim); rect(footX - 2, footY + 1.8, 9, 1.4);
     }
     fill(team.dark); roundRect(-12, -15, 24, 12, 3); ctx.fill();
     fill(team.trim); rect(-12, -5, 10, 2); rect(2, -5, 10, 2);
     const torso = () => { ctx.beginPath(); ctx.moveTo(-15, -34); ctx.lineTo(15, -34); ctx.lineTo(11, -12); ctx.lineTo(-11, -12); ctx.closePath(); };
-    torso(); fill(p.role === 'GK' ? '#20242a' : team.colour); ctx.fill();
+    const kit = p.role === 'GK' ? (p.team === 'home' ? '#f4f6f8' : '#20242a') : team.colour;
+    torso(); fill(kit); ctx.fill();
     ctx.save(); torso(); ctx.clip();
     fill(team.dark); rect(-15, -34, 5, 23); rect(10, -34, 5, 23);
     fill('rgba(255,255,255,0.16)'); rect(-9, -34, 5, 23); fill('rgba(0,0,0,0.14)'); rect(5, -34, 5, 23);
@@ -394,7 +403,7 @@ export function createRenderer(canvas) {
       const handX = celebrating ? side * 19 : keeperSet ? side * 23 : side * 17 + stride * side * -5;
       const handY = celebrating ? -47 : keeperSet ? -37 : -16 + Math.abs(stride) * 3;
       const elbowX = side * 17; const elbowY = -24;
-      stroke(p.role === 'GK' ? '#20242a' : team.colour); lw(7.5); seg(side * 13, -32, elbowX, elbowY);
+      stroke(kit); lw(7.5); seg(side * 13, -32, elbowX, elbowY);
       stroke(team.trim); lw(2); seg(elbowX - side * 2, elbowY + 2, elbowX + side * 2, elbowY - 2);
       stroke(skin); lw(5); seg(elbowX, elbowY, handX, handY);
       fill(p.role === 'GK' ? team.trim : skin); disc(handX, handY, p.role === 'GK' ? 4.8 : 3.4);
@@ -402,39 +411,20 @@ export function createRenderer(canvas) {
     const headX = Math.cos(p.facing || 0) * 1.6;
     fill(skin); rect(headX - 3, -37, 6, 5);
     disc(headX - 7.6, -41, 2.6); disc(headX + 7.6, -41, 2.6);
-    ell(headX, -42, 8.4, 9.4);
-    fill('rgba(255,255,255,0.20)'); disc(headX - 3, -47, 3);
+    fill(hair); ell(headX, -42, 8.4, 9.4);
+    fill('rgba(255,255,255,0.16)'); ell(headX - 3, -47, 3.4, 2.2);
+    if (seed % 3 === 0) disc(headX + 6, -50, 3);
+    if (seed % 4 === 1) rect(headX - 2, -54, 4, 6);
     if (controlled) {
       fill('#2e9e4f');
       ctx.beginPath(); ctx.ellipse(headX, -49, 9.4, 5.8, 0, Math.PI, Math.PI * 2); ctx.fill();
       roundRect(headX - 10.5, -50.5, 21, 3.2, 1.6); ctx.fill();
       fill('#ffd166'); disc(headX, -55, 1.7);
-    } else {
-      fill(hair);
-      ctx.beginPath(); ctx.arc(headX, -44, 8.3, Math.PI, Math.PI * 2); ctx.fill();
-      rect(headX - 8.3, -45, 2.6, 6); rect(headX + 5.7, -45, 2.6, 6);
-      if (seed % 3 === 0) disc(headX + 6, -50, 3);
-      if (seed % 4 === 1) rect(headX - 2, -54, 4, 6);
-      if (seed % 5 === 2) { ctx.beginPath(); ctx.arc(headX, -39, 6.5, Math.PI * 0.15, Math.PI * 0.85); ctx.fill(); }
     }
     stroke('rgba(255,190,110,0.8)'); lw(2);
     ctx.beginPath(); ctx.arc(headX, -42, 8.4, Math.PI * 0.9, Math.PI * 1.55); ctx.stroke();
-    const lookX = Math.cos(p.facing || 0) * 2; const lookY = Math.sin(p.facing || 0);
-    for (const e of [-3.2, 3.2]) {
-      fill('#fff'); ell(headX + e, -41, 2.3, 2.9);
-      fill('#20242a'); ell(headX + e + lookX * 0.45, -40.7 + lookY, 1.25, 1.8);
-      fill('#fff'); disc(headX + e - 0.6, -42.2, 0.55);
-    }
-    if (controlled) {
-      stroke('#20242a'); lw(1.5);
-      ring(headX - 3.2, -41, 4.1); ring(headX + 3.2, -41, 4.1);
-      ctx.beginPath(); ctx.moveTo(headX - 0.7, -42); ctx.lineTo(headX + 0.7, -42); ctx.stroke();
-      fill('rgba(255,150,140,0.45)'); disc(headX - 5.8, -36.5, 1.9); disc(headX + 5.8, -36.5, 1.9);
-    }
-    stroke('#7a3b22'); lw(1.3);
-    ctx.beginPath(); ctx.arc(headX, -37, 2.6, Math.PI * 0.15, Math.PI * 0.85); ctx.stroke();
     if (controlled) drawBlob(18, -38, 0.3, state.time, celebrating);
-    const ink = p.role === 'GK' || team.colour !== '#ffc93c' ? '#fff' : '#3a2a00';
+    const ink = (p.role === 'GK' && p.team === 'home') || team.colour === '#ffc93c' && p.role !== 'GK' ? '#20242a' : '#fff';
     align('center'); fill(ink); stroke(ink === '#fff' ? '#0009' : '#fffc'); lw(2.4); font(7, 1);
     const surname = (p.name || '').split(' ').at(-1).toUpperCase();
     ctx.save(); ctx.scale(Math.min(1, 26 / Math.max(1, ctx.measureText(surname).width)), 1);
@@ -529,7 +519,7 @@ export function createRenderer(canvas) {
     ctx.lineJoin = 'round';
     for (let pass = 0; pass < 2; pass += 1) {
       for (let i = 1; i < n; i += 1) {
-        const t = i / (n - 1); // 0 at the tail, 1 at the ball
+        const t = i / (n - 1);
         const a = trail[i - 1]; const b = trail[i];
         const w = Math.max(1, TRAIL.width * Math.pow(t, 1.3) * (pass === 0 ? 2 : 1));
         stroke(pass === 0
@@ -572,10 +562,14 @@ export function createRenderer(canvas) {
     ctx.stroke();
     fill(PALETTE.ballPanel);
     const spin = (b.x + b.y) / 17;
+    ctx.save(); ctx.beginPath(); ctx.arc(0, 0, r, 0, Math.PI * 2); ctx.clip();
     for (let i = 0; i < 5; i += 1) {
       const a2 = spin + i * Math.PI * 2 / 5;
-      disc(Math.cos(a2) * r * 0.58, Math.sin(a2) * r * 0.58, 2.7);
+      disc(Math.cos(a2) * r * 0.82, Math.sin(a2) * r * 0.82, 3.2);
+      stroke('rgba(34,38,43,0.55)'); lw(1);
+      seg(Math.cos(a2) * 3, Math.sin(a2) * 3, Math.cos(a2) * r * 0.72, Math.sin(a2) * r * 0.72);
     }
+    ctx.restore();
     disc(0, 0, 3.1);
     stroke('rgba(34,38,43,0.45)'); lw(1);
     ctx.beginPath(); ctx.arc(0, 0, r * 0.62, spin, spin + Math.PI * 1.35); ctx.stroke();
@@ -698,26 +692,32 @@ export function createRenderer(canvas) {
     fill('rgba(0,0,0,0.30)');
     ctx.beginPath(); ctx.ellipse(r.x + 6, r.y + 19, 17, 5, -0.1, 0, Math.PI * 2); ctx.fill();
     ctx.save();
-    ctx.translate(r.x, r.y + 18 + bob);
+    ctx.translate(r.x, r.y + 20 + bob);
+    ctx.scale(1.22, 1.22);
     ctx.lineCap = 'round';
-    stroke('#20242a'); lw(5);
-    ctx.beginPath(); ctx.moveTo(-4, -8); ctx.lineTo(-7, 0); ctx.moveTo(4, -8); ctx.lineTo(7, 0); ctx.stroke();
-    fill('#11151a');
-    roundRect(-9, -25, 18, 19, 5); ctx.fill();
-    fill('#ffd166'); rect(-9, -25, 18, 4);
-    stroke('#d9a37e'); lw(4);
-    seg(-8, -21, -14, -12);
+    for (const side of [-1, 1]) {
+      stroke('#d9a37e'); lw(4.5); seg(side * 4, -7, side * 6, -2);
+      stroke('#20242a'); lw(4); seg(side * 6, -2, side * 7, 1);
+      fill('#11151a'); ell(side * 8, 1.5, 4.5, 2);
+    }
+    fill('#20242a'); roundRect(-8, -14, 16, 9, 2); ctx.fill();
+    fill('#24344d'); roundRect(-10, -28, 20, 17, 5); ctx.fill();
+    fill('#f4f6f8'); rect(-10, -28, 20, 3); rect(-10, -14, 20, 2);
+    stroke('#24344d'); lw(5);
+    seg(-8, -24, -14, -13);
     const card = r.card && state.time <= r.cardUntil ? r.card : null;
-    seg(8, -21, card ? 15 : 13, card ? -34 : -12);
+    seg(8, -24, card ? 15 : 13, card ? -36 : -13);
+    stroke('#d9a37e'); lw(3.5);
+    seg(-13, -14, -14, -11); seg(card ? 14 : 12, card ? -34 : -14, card ? 15 : 13, card ? -36 : -12);
     if (card) {
       fill(card === 'red' ? '#e63b2e' : '#ffd21f');
-      roundRect(12, -48, 11, 15, 2); ctx.fill();
+      roundRect(12, -50, 11, 15, 2); ctx.fill();
       stroke('rgba(0,0,0,0.35)'); lw(1); ctx.stroke();
     }
-    fill('#d9a37e');
-    ctx.beginPath(); ctx.arc(0, -31, 7, 0, Math.PI * 2); ctx.fill();
-    fill('#17130f');
-    ctx.beginPath(); ctx.arc(0, -34, 7, Math.PI, Math.PI * 2); ctx.fill();
+    fill('#d9a37e'); rect(-2.5, -32, 5, 5);
+    disc(-6.5, -35, 2.2); disc(6.5, -35, 2.2);
+    fill('#17130f'); ell(0, -36, 7, 7.8);
+    fill('rgba(255,255,255,0.16)'); ell(-2.5, -40, 2.6, 1.8);
     ctx.restore();
   }
 
@@ -786,7 +786,7 @@ export function createRenderer(canvas) {
       fill(PALETTE.text);
       font(18, 1);
       align('center');
-      text(fmtClock(state.clock), x + w / 2, y + h + 21);
+      text(fmtClock(MATCH_SECONDS - state.clock), x + w / 2, y + h + 21);
       const elapsed = 1 - state.clock / MATCH_SECONDS;
       fill('rgba(255,255,255,0.18)');
       rect(x + w / 2 - 60, y + h + 44, 120, 4);
@@ -821,7 +821,7 @@ export function createRenderer(canvas) {
       { label: 'SHOTS', value: `${state.shots.home} – ${state.shots.away}` },
       { label: 'xG', value: `${st.xg.home.toFixed(2)} – ${st.xg.away.toFixed(2)}` },
       { label: 'FOULS', value: `${st.fouls?.home || 0} – ${st.fouls?.away || 0}` },
-      { label: 'POSSESSION', value: `${possHome}%` },
+      { label: `${teamOf(state, 'home').short} POSSESSION`, value: `${possHome}%` },
     ];
     align('center');
     cols.forEach((c, i) => {
@@ -885,7 +885,7 @@ export function createRenderer(canvas) {
     fill(PALETTE.banner);
     font(11, 1);
     align('right');
-    text(`WIN ${winPct}%`, 334, 102);
+    text(`${teamOf(state, 'home').short} WIN ${winPct}%`, 334, 102);
   }
 
   function drawTicker(state) {
@@ -932,15 +932,15 @@ export function createRenderer(canvas) {
       { label: 'On target', hv: st.shotsOnTarget.home, av: st.shotsOnTarget.away },
       { label: 'Expected goals (xG)', hv: st.xg.home, av: st.xg.away, fmt: (v) => v.toFixed(2) },
       { label: 'Possession', hv: possHome, av: 100 - possHome, suffix: '%' },
-      { label: 'Pass accuracy', hv: passAcc('home'), av: passAcc('away'), suffix: '%' },
+      { label: 'Pass accuracy', hv: passAcc('home'), av: passAcc('away'), fmt: (v, side) => (st.passAttempts[side] ? `${v}%` : '—') },
       { label: 'Passes', hv: st.passes.home, av: st.passes.away },
       { label: 'Tackles', hv: st.tackles.home, av: st.tackles.away },
-      { label: 'Fouls · cards', hv: (st.fouls?.home || 0) + (st.cards?.home || 0), av: (st.fouls?.away || 0) + (st.cards?.away || 0), fmt: (v, side) => `${st.fouls?.[side] || 0} · ${st.cards?.[side] || 0}` },
+      { label: 'Fouls · cards', hv: st.fouls?.home || 0, av: st.fouls?.away || 0, fmt: (v, side) => `${st.fouls?.[side] || 0} · ${st.cards?.[side] || 0}` },
       { label: 'Saves', hv: st.saves.home, av: st.saves.away },
     ];
     let motm = null; let motmScore = -Infinity;
-    for (const p of state.players) {
-      const s = p.stats || { goals: 0, shots: 0, onTarget: 0, xg: 0, passes: 0, tackles: 0, saves: 0, fouls: 0, cards: 0 };
+    for (const p of [...state.players, ...(state.departed || [])]) {
+      const s = p.stats;
       const score = s.goals * 3 + s.onTarget * 0.8 + s.xg + s.passes * 0.08 + s.tackles * 0.45 + s.saves * 0.9
         - (s.fouls || 0) * 0.12 - (s.cards || 0) * 0.6;
       if (score > motmScore) { motmScore = score; motm = p; }
@@ -988,7 +988,7 @@ export function createRenderer(canvas) {
         text(`${fmtMatchTime(s.at)}  ${s.name || `No. ${s.num}`}`, leftX, y + 182 + i * 22);
         fill(PALETTE.muted);
         ctx.font = `13px ${FONT}`;
-        text(`${t.short} · xG ${s.xg ? s.xg.toFixed(2) : '—'}`, leftX + 170, y + 182 + i * 22);
+        text(`${t.short} · xG ${s.xg.toFixed(2)}`, leftX + 170, y + 182 + i * 22);
       });
       if (state.scorers.length > shown.length) {
         fill(PALETTE.muted);
@@ -1240,7 +1240,7 @@ export function createRenderer(canvas) {
     });
 
     function rowBox(y, h) {
-      if (pick.row === 0) return; // the team cards carry their own highlight
+      if (pick.row === 0) return;
       stroke('rgba(255,209,102,0.7)');
       lw(2);
       ctx.setLineDash([6, 4]);
@@ -1290,7 +1290,7 @@ export function createRenderer(canvas) {
     const slots = FORMATIONS[pick.formation].slots;
     const homeColour = TEAMS[pick.team].colour;
     for (const slot of slots) {
-      fill(homeColour);
+      fill(slot.role === 'GK' ? '#f4f6f8' : homeColour);
       ctx.beginPath();
       ctx.arc(mpX + 10 + slot.x * (mpW - 20), mpY + 8 + slot.y * (mpH - 16), 7, 0, Math.PI * 2);
       ctx.fill();
@@ -1358,7 +1358,7 @@ export function createRenderer(canvas) {
     fill(PALETTE.text);
     ctx.font = `15px ${FONT}`;
     text('↑ ↓ choose a row  ·  ← → change  ·  Enter confirm  ·  or click', FIELD.width / 2, py + 652);
-    drawBimo(152, 92, 0.62, state.time, 0); // hosts Bimo + Blob
+    drawBimo(152, 92, 0.62, state.time, 0);
   }
 
   function drawRadar(state) {
@@ -1372,7 +1372,8 @@ export function createRenderer(canvas) {
     ctx.beginPath(); ctx.arc(px + pw / 2, py + ph / 2, 12, 0, Math.PI * 2); ctx.stroke();
     ctx.strokeRect(px, py + ph / 2 - 20, 16, 40);
     ctx.strokeRect(px + pw - 16, py + ph / 2 - 20, 16, 40);
-    const dot = (gx, gy) => [px + ((gx - PITCH.x) / PITCH.width) * pw, py + ((gy - PITCH.y) / PITCH.height) * ph];
+    const dot = (gx, gy) => [px + Math.max(0, Math.min(1, (gx - PITCH.x) / PITCH.width)) * pw,
+      py + Math.max(0, Math.min(1, (gy - PITCH.y) / PITCH.height)) * ph];
     state.players.forEach((p, i) => {
       if (p.sentOff) return;
       const [dx, dy] = dot(p.x, p.y);
@@ -1506,7 +1507,7 @@ export function createRenderer(canvas) {
         text(`Best home win: ${best}`, FIELD.width / 2, 462);
       }
       drawBimo(208, 486, 0.95, state.time, 0);
-      drawBimo(FIELD.width - 208, 486, 0.95, state.time + 2, 1);
+      drawTrophy(FIELD.width - 208, 486, 1.7);
       return;
     }
 
@@ -1557,7 +1558,7 @@ export function createRenderer(canvas) {
       text('⏪ REPLAY', FIELD.width / 2, 135);
       fill(PALETTE.muted);
       ctx.font = `14px ${FONT}`;
-      text('press any key to skip', FIELD.width / 2, 168);
+      text('Enter / Space / X / V to skip', FIELD.width / 2, 168);
     }
 
     if (state.phase === 'goal' && screen === SCREEN_PLAY) {
@@ -1612,18 +1613,18 @@ export function createRenderer(canvas) {
       ctx.shadowOffsetY = 5;
       fill(PALETTE.banner);
       ctx.font = `bold ${Math.round(76 * (0.82 + enter * 0.18))}px ${FONT}`;
-      text('GOAL!', FIELD.width / 2 + slideX, FIELD.height / 2 - 24);
+      text(scorerPlayer && scorerPlayer.team !== state.scorer ? 'OWN GOAL!' : 'GOAL!', FIELD.width / 2 + slideX, FIELD.height / 2 - 24);
       fill(scorerTeam.colour);
       ctx.font = `bold 28px ${FONT}`;
-      text(`${scorerPlayer ? `${scorerPlayer.name} · ` : ''}${scorerTeam.name}  ${state.score.home} – ${state.score.away}`, FIELD.width / 2 + slideX, FIELD.height / 2 + 34);
+      text(`${scorerPlayer ? `${scorerPlayer.name}${scorerPlayer.team !== state.scorer ? ' (OG)' : ''} · ` : ''}${scorerTeam.name}  ${state.score.home} – ${state.score.away}`, FIELD.width / 2 + slideX, FIELD.height / 2 + 34);
       ctx.shadowBlur = 0;
       ctx.shadowOffsetY = 0;
       ctx.globalAlpha = 1;
-      drawBimo(108, 596, 0.74, state.time, 1); // Bimo + Blob celebrate
+      drawBimo(108, 596, 0.74, state.time, 1);
     }
 
     if (screen === SCREEN_PAUSED) {
-      centrePanel('PAUSED', ['WASD / arrows — move', 'Space — shoot · X — pass · V — through ball', 'Q — switch player · C — tackle · B — substitute', 'Press P or Enter to resume'], null);
+      centrePanel('PAUSED', ['WASD / arrows — move', 'Space — shoot · X — pass · V — through ball', 'Q — switch player · C — tackle · B — substitute', 'Press P, Esc or Enter to resume'], null);
     } else if (screen === SCREEN_OVER) {
       drawFullTime(state, best, uiInfo.cupResult, uiInfo.career, uiInfo.newBadges);
     } else if (screen === SCREEN_PLAY) {

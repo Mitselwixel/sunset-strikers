@@ -85,7 +85,7 @@ function runGame() {
     world.reset();
     accumulator = 0;
     screen = SCREEN_PLAY;
-    announce(`Sunset Cup ${world.state.cup.label}. Kick off. ${world.state.homeTeam.name} versus ${world.state.awayTeam.name}, two minute match.`);
+    announce(`Sunset Cup ${world.state.cup.label}. Kick off. ${world.state.homeTeam.name} versus ${world.state.awayTeam.name}, two-minute match.`);
   }
 
   function endGame() {
@@ -96,7 +96,9 @@ function runGame() {
     saveCup(selection.cupRound);
     if (s.home > s.away) {
       const line = `${world.state.homeTeam.short} ${s.home}–${s.away} ${world.state.awayTeam.short}`;
-      if (!best) saveBest(line);
+      const old = best.match(/(\d+)–(\d+)/);
+      if (!old || s.home - s.away > Number(old[1]) - Number(old[2])
+        || (s.home - s.away === Number(old[1]) - Number(old[2]) && s.home > Number(old[1]))) saveBest(line);
       best = readBest();
     }
     let runHome = 0; let runAway = 0; let trailed = false;
@@ -107,7 +109,8 @@ function runGame() {
     const applied = applyCareerResult(career, {
       score: s,
       champion: Boolean(cupResult.champion),
-      hatTrick: world.state.players.some((p) => p.team === 'home' && p.stats.goals >= 3),
+      hatTrick: world.state.scorers.filter((g) => g.team === 'home'
+        && world.state.scorers.filter((h) => h.team === 'home' && h.name === g.name).length >= 3).length > 0,
       comeback: trailed,
       fouls: world.state.stats.fouls.home,
       cards: world.state.stats.cards.home,
@@ -146,7 +149,7 @@ function runGame() {
       renderer.shake(FEEL.shakeGoal);
       renderer.flash();
       const s = world.state.score;
-      announce(`Goal! ${world.state.players[world.state.scorerPlayer]?.name || 'Goal'} — ${world.state.homeTeam.name} ${s.home}, ${world.state.awayTeam.name} ${s.away}.`);
+      announce(`${world.state.commentary.text} ${world.state.homeTeam.name} ${s.home}, ${world.state.awayTeam.name} ${s.away}.`);
     }
     if (events & EVENT_WHISTLE) audio.whistle(true);
     if (events & EVENT_OVER) endGame();
@@ -169,7 +172,7 @@ function runGame() {
       if (diff && diff !== difficulty) {
         difficulty = diff;
         world.setDifficulty(diff);
-        announce(`Difficulty ${DIFFICULTY[diff].label}. The cup opposition plays ${diff === 'easy' ? 'slower and softer' : diff === 'hard' ? 'faster and sharper' : 'at full pace'}.`);
+        announce(`Difficulty ${DIFFICULTY[diff].label}. The cup opposition plays ${diff === 'easy' ? 'slower and softer' : diff === 'hard' ? 'faster and sharper' : 'at a balanced pace'}.`);
       }
       input.takeDigit();
     }

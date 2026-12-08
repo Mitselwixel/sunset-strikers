@@ -23,18 +23,20 @@ broadcast grade washes the checker-mown pitch in warm light, with long
 player shadows and rim-lit kits. Hosts **Bimo** (green cap and shirt,
 glasses) and **Blob** (white, pink cheeks, riding Bimo's shoulder) welcome
 you at team select, celebrate goals and lift the cup with you; the player
-you control wears Bimo's cap and glasses with Blob aboard. The footballers
-themselves are athletic broadcast figures in panelled jerseys with collars,
-sleeve trim, shorts, striped socks and boots; every shirt carries a clear
-surname above a big back number from the named squad. They sprint, lean,
+you control wears Bimo's green cap with Blob aboard. The footballers
+themselves are athletic broadcast figures seen from behind in panelled
+jerseys with collars, sleeve trim, shorts, striped socks and boots; every
+shirt carries a clear surname above a big back number from the named squad.
+Goalkeepers wear contrasting kits, and the referee is separately dressed. They sprint, lean,
 tackle and celebrate, with
 real ball physics: friction, spin and Magnus curve,
 squash-and-stretch, predictive goalkeepers, and an AI side that dribbles,
 passes, presses and shoots.
 
 Before kick-off, pick your side: four teams with different ratings and named
-five-player squads (Ember FC, Solar Strikers, Harbour United, Cinder Wolves),
-three formations (4-4-2, 4-3-3, 3-5-2), three tactics (attacking, balanced,
+squads — five starters plus a two-player bench (Ember FC, Solar Strikers,
+Harbour United, Cinder Wolves),
+three 5-a-side formations (2-2, 1-2-1, 3-1), three tactics (attacking, balanced,
 defensive) and the venue. The shape and tactic really change how your team
 plays. Three difficulties (Amateur / Pro / Legend, keys 1/2/3) move only the
 opposition — reaction time, pressing, finishing, keeper prediction.
@@ -54,7 +56,8 @@ and save reactions.
 The live HUD
 tracks shots, expected goals (xG), fouls, possession, momentum, win probability
 and stamina, with a
-commentary ticker calling the big moments by player name. Full time opens the
+commentary ticker calling the big moments by player name. The broadcast clock
+counts up from kick-off, matching scorer times. Full time opens the
 **Match Centre**: named scorers with their xG, man of the match, a momentum
 graph, stat bars (shots, on target, xG, possession, pass accuracy, passes,
 tackles, fouls/cards, saves) and a shot map — every number counted from the match just
@@ -84,9 +87,9 @@ code.
 | Click | Shoot towards the pointer |
 | Shift | Sprint (drains stamina) |
 | 1 / 2 / 3 (title) | Difficulty: Amateur / Pro / Legend (opposition only) |
-| P / Esc | Pause |
+| P / Esc | Pause / resume |
 | M | Mute |
-| Any key (replay) | Skip the goal replay |
+| Enter / Space / X / V (replay) | Skip the goal replay |
 | Enter (full time) | Next cup tie — pick a team and play again |
 
 ## Layout

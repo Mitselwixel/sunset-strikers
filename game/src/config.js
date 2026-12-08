@@ -87,16 +87,16 @@ export const FORMATION = [
   { role: 'FW', x: 0.55, y: 0.32 }, { role: 'FW', x: 0.55, y: 0.68 },
 ];
 export const FORMATIONS = [
-  { id: '442', label: '4-4-2', tag: 'Balanced', desc: 'Two banks, two up front — the shape the team knows.', slots: FORMATION },
+  { id: '442', label: '2-2', tag: 'Balanced', desc: 'Two defenders, two forwards — compact and familiar.', slots: FORMATION },
   {
-    id: '433', label: '4-3-3', tag: 'Attacking', desc: 'Midfield pushed high, one striker on the shoulder.',
+    id: '433', label: '1-2-1', tag: 'Attacking', desc: 'One defender, two midfielders, one striker.',
     slots: [
       { role: 'GK', x: 0.03, y: 0.5 }, { role: 'DF', x: 0.22, y: 0.5 }, { role: 'MF', x: 0.45, y: 0.28 },
       { role: 'MF', x: 0.45, y: 0.72 }, { role: 'FW', x: 0.62, y: 0.5 },
     ],
   },
   {
-    id: '352', label: '3-5-2', tag: 'Defensive', desc: 'Three at the back, one lone striker to hold up.',
+    id: '352', label: '3-1', tag: 'Defensive', desc: 'Three defenders, one striker to hold up.',
     slots: [
       { role: 'GK', x: 0.03, y: 0.5 }, { role: 'DF', x: 0.24, y: 0.24 }, { role: 'DF', x: 0.24, y: 0.5 },
       { role: 'DF', x: 0.24, y: 0.76 }, { role: 'FW', x: 0.55, y: 0.5 },

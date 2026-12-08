@@ -98,6 +98,7 @@ export function createWorld(random, options) {
     wasBehind: { home: false, away: false },
     benches: { home: homeTeam.squad.slice(5), away: TEAM.away.squad.slice(5) },
     subsUsed: { home: 0, away: 0 },
+    departed: [],
     subBoard: null,
   };
   const barkRandom = createRandom(987654321);
@@ -139,6 +140,7 @@ export function createWorld(random, options) {
     if (!tired) return false;
     const off = tired.name;
     const offShirt = tired.shirt;
+    state.departed.push({ name: off, team, role: tired.role, stats: tired.stats });
     tired.name = bench.shift();
     tired.shirt = 6 + state.subsUsed[team];
     tired.stamina = STAMINA.max;
@@ -189,28 +191,6 @@ export function createWorld(random, options) {
     if (shooter) shooter.stats.onTarget += 1;
     const point = state.shotMap[flight.mapIndex];
     if (point) point.onTarget = true;
-  }
-
-  function matchCentre() {
-    const passAccuracy = {};
-    for (const team of ['home', 'away']) {
-      const attempts = state.stats.passAttempts[team];
-      passAccuracy[team] = attempts ? Math.round((state.stats.passes[team] / attempts) * 100) : 0;
-    }
-    let motm = null;
-    state.players.forEach((p, player) => {
-      const other = p.team === 'home' ? 'away' : 'home';
-      let rating = 6 + p.stats.goals * 1.15 + p.stats.onTarget * 0.16 + p.stats.xg * 0.45
-        + p.stats.passes * 0.035 + p.stats.tackles * 0.28 + p.stats.saves * 0.38
-        - p.stats.fouls * 0.08 - p.stats.cards * 0.35;
-      if (state.score[p.team] > state.score[other]) rating += 0.25;
-      if (p.role === 'GK') rating -= state.score[other] * 0.22;
-      rating = clamp(rating, 5, 10);
-      if (!motm || rating > motm.rating) {
-        motm = { player, name: p.name, team: p.team, role: p.role, rating, ...p.stats };
-      }
-    });
-    return { motm, passAccuracy };
   }
 
   function placeTeams(kickoffTeam) {
@@ -272,6 +252,7 @@ export function createWorld(random, options) {
     state.shotMap.length = 0;
     state.momentum.fill(0);
     state.scorers.length = 0;
+    state.departed.length = 0;
     state.passFlight = null; state.shotFlight = null; state.lastShot = null;
     state.passChain.team = null; state.passChain.n = 0;
     state.notedHalf = false;
@@ -428,7 +409,11 @@ export function createWorld(random, options) {
       };
       state.stats.passAttempts[sp.team] += 1;
       ev = kickBall(taker, dx, dy, PLAYER.passPower, 60, 0, 'pass');
-    } else ev = kickBall(taker, dx, dy, PLAYER.shotPower * 0.8, SETPIECE.lift, 0, 'setpiece');
+    } else {
+      state.stats.passAttempts[sp.team] += 1;
+      state.passFlight = { team: sp.team, player: sp.taker, receiver: -1, born: state.time, setpiece: true };
+      ev = kickBall(taker, dx, dy, PLAYER.shotPower * 0.8, SETPIECE.lift, 0, 'setpiece');
+    }
     state.phase = 'play';
     state.setpiece = null;
     state.graceTaker = sp.taker;
@@ -1117,8 +1102,8 @@ export function createWorld(random, options) {
     const c = carrier();
     if (c) {
       const fx = Math.cos(c.facing); const fy = Math.sin(c.facing);
-      b.x = c.x + fx * (PLAYER.radius + PLAYER.dribbleGap);
-      b.y = c.y + fy * (PLAYER.radius + PLAYER.dribbleGap);
+      b.x = clamp(c.x + fx * (PLAYER.radius + PLAYER.dribbleGap), PITCH.x + BALL.radius, PITCH.x + PITCH.width - BALL.radius);
+      b.y = clamp(c.y + fy * (PLAYER.radius + PLAYER.dribbleGap), PITCH.y + BALL.radius, PITCH.y + PITCH.height - BALL.radius);
       b.vx = c.vx; b.vy = c.vy;
       b.z = 0; b.vz = 0;
     } else {
@@ -1133,6 +1118,7 @@ export function createWorld(random, options) {
             && (state.passFlight.through || state.passFlight.setpiece);
           if (sp < BALL.trapSpeed || p.role === 'GK' || (intendedReceiver && sp < 340)) {
             p.hasBall = true;
+            if (p.role === 'GK') p.facing = p.team === 'home' ? 0 : Math.PI;
             state.lastTouch = p.team;
             state.lastTouchPlayer = pi;
             if (p.role === 'GK' && state.shotFlight && state.shotFlight.team !== p.team) {
@@ -1237,22 +1223,14 @@ export function createWorld(random, options) {
       if (state.score[goalTeam] < state.score[other]) state.wasBehind[goalTeam] = true;
       let scorerIdx = -1;
       if (state.shotFlight && state.shotFlight.team === goalTeam) scorerIdx = state.shotFlight.player;
-      else if (state.lastTouchPlayer >= 0 && state.players[state.lastTouchPlayer].team === goalTeam) scorerIdx = state.lastTouchPlayer;
-      if (scorerIdx < 0) {
-        let scorerD = Infinity;
-        for (let i = 0; i < state.players.length; i += 1) {
-          const p = state.players[i];
-          if (p.team !== goalTeam || p.sentOff) continue;
-          const d = dist(p.x, p.y, b.x, b.y);
-          if (d < scorerD) { scorerD = d; scorerIdx = i; }
-        }
-      }
+      else if (state.lastTouchPlayer >= 0) scorerIdx = state.lastTouchPlayer;
       const scorer = state.players[scorerIdx];
+      const ownGoal = scorer.team !== goalTeam;
       const shotRef = state.shotFlight && state.shotFlight.team === goalTeam
         ? state.shotFlight
         : state.lastShot && state.lastShot.team === goalTeam && state.time - state.lastShot.born < 5
           ? state.lastShot : null;
-      const goalXg = shotRef ? shotRef.xg : Math.min(0.45, expectedGoals(scorer));
+      const goalXg = ownGoal ? 0 : shotRef ? shotRef.xg : Math.min(0.45, expectedGoals(scorer));
       if (shotRef && !shotRef.counted) {
         shotRef.counted = true;
         state.stats.shotsOnTarget[goalTeam] += 1;
@@ -1260,11 +1238,11 @@ export function createWorld(random, options) {
         const point = state.shotMap[shotRef.mapIndex];
         if (point) point.onTarget = true;
       }
-      if (state.stats.shotsOnTarget[goalTeam] <= state.score[goalTeam]) {
+      if (!ownGoal && state.stats.shotsOnTarget[goalTeam] <= state.score[goalTeam]) {
         state.stats.shotsOnTarget[goalTeam] += 1;
         scorer.stats.onTarget += 1;
       }
-      if (state.shots[goalTeam] < state.stats.shotsOnTarget[goalTeam]) {
+      if (!ownGoal && state.shots[goalTeam] < state.stats.shotsOnTarget[goalTeam]) {
         state.shots[goalTeam] = state.stats.shotsOnTarget[goalTeam];
         scorer.stats.shots += 1;
         scorer.stats.xg += goalXg;
@@ -1275,24 +1253,27 @@ export function createWorld(random, options) {
         if (point) point.goal = true;
       }
       state.score[goalTeam] += 1;
-      scorer.stats.goals += 1;
+      if (!ownGoal) scorer.stats.goals += 1;
       addMomentum(goalTeam, 1.1);
       state.shotFlight = null;
       state.lastShot = null;
       state.passFlight = null;
-      const goals = state.score[goalTeam];
+      const goals = ownGoal ? 0 : scorer.stats.goals;
       const colour = teamInfo(state, goalTeam).colour;
-      pushCommentary(`GOAL! ${scorer.name} scores for ${teamInfo(state, goalTeam).name}!`);
-      if (goals === 2) pushToast('BRACE!', `${scorer.name} — ${teamInfo(state, goalTeam).name} have two`, colour);
+      pushCommentary(ownGoal
+        ? `OWN GOAL! ${scorer.name} turns it into his own net — ${teamInfo(state, goalTeam).name} score!`
+        : `GOAL! ${scorer.name} scores for ${teamInfo(state, goalTeam).name}!`);
+      if (goals === 2) pushToast('BRACE!', `${scorer.name} has two for ${teamInfo(state, goalTeam).name}`, colour);
       else if (goals === 3) pushToast('HAT-TRICK!', `${scorer.name} — three for ${teamInfo(state, goalTeam).name}`, colour);
       else if (goals > 3) pushToast(`${goals} GOALS!`, `${scorer.name} — unstoppable`, colour);
       if (state.score[goalTeam] > state.score[other] && state.wasBehind[goalTeam]) {
         pushToast('COMEBACK!', `${teamInfo(state, goalTeam).name} take the lead`, colour);
         state.wasBehind[goalTeam] = false;
       }
-      pushBark(scorerIdx, 'YES!', BARK.shoutLife);
+      if (!ownGoal) pushBark(scorerIdx, 'YES!', BARK.shoutLife);
       state.scorers.push({
-        team: goalTeam, player: scorerIdx, num: scorer.num, name: scorer.name,
+        team: goalTeam, player: scorerIdx, num: scorer.shirt,
+        name: ownGoal ? `${scorer.name} (OG)` : scorer.name,
         at: MATCH_SECONDS - state.clock, xg: goalXg,
       });
       state.scorer = goalTeam;
@@ -1364,5 +1345,5 @@ export function createWorld(random, options) {
   }
 
   reset();
-  return { state, reset, step, attract, selectControlled, switchControlled, carrier, placeTeams, setDifficulty, setSelection, skipReplay, matchCentre, callFoul, makeSubstitution };
+  return { state, reset, step, attract, selectControlled, switchControlled, carrier, placeTeams, setDifficulty, setSelection, skipReplay, callFoul, makeSubstitution };
 }
