@@ -190,15 +190,15 @@ export function createRenderer(canvas) {
       ? `${c.matches} played · ${c.wins}W ${c.draws}D ${c.losses}L · ${c.gf}–${c.ga} goals · ${c.cups} cup${c.cups === 1 ? '' : 's'} · ${c.cleanSheets} clean sheets`
       : 'Your first cup run starts here — badges are saved between visits', x + 150, y + 16);
     BADGES.forEach((badge, i) => {
-      const bx = x + w - 272 + i * 46;
+      const bx = x + w - 288 + i * 50;
       const owned = c.badges.includes(badge.id);
       fill(owned ? '#ffd166' : 'rgba(255,255,255,0.14)');
-      disc(bx, y + 11, 10);
+      disc(bx, y + 10, 9);
       fill(owned ? '#1c2430' : PALETTE.muted);
-      font(11, 1); align('center');
-      text(badge.mark, bx, y + 12);
-      fill(owned ? PALETTE.banner : PALETTE.muted); font(7, 1);
-      text(badge.label.toUpperCase().replace('CHAMPION', 'CHAMP'), bx, y + 25);
+      font(10, 1); align('center');
+      text(badge.mark, bx, y + 11);
+      fill(owned ? PALETTE.banner : PALETTE.muted); font(7.5, 1);
+      text(badge.label.toUpperCase().replace('CHAMPION', 'CHAMP'), bx, y + 24);
     });
     align('left');
   }
@@ -277,11 +277,12 @@ export function createRenderer(canvas) {
     const boards = ['SUNSET', 'EMBER', 'SOLAR', 'HARBOUR', 'CINDER', 'AZURE'];
     font(10, 1); align('center');
     for (let i = 0; i < 6; i += 1) {
-      const bw = (PITCH.width - 160) / 6;
-      const x = PITCH.x + 80 + i * bw;
+      const bw = (PITCH.width - 300) / 6;
+      const x = PITCH.x + 150 + i * bw;
       const y = PITCH.y + PITCH.height + 3;
       fill(i % 2 ? '#10251a' : '#173b28');
-      rect(x, y, bw - 2, 12);
+      roundRect(x, y, bw - 3, 12, 3); ctx.fill();
+      fill('rgba(255,255,255,0.20)'); rect(x + 3, y + 1, bw - 9, 1.5);
       fill(i % 2 ? '#ffd166' : '#c8fff4');
       text(boards[i], x + bw / 2, y + 6.5);
     }
@@ -447,8 +448,8 @@ export function createRenderer(canvas) {
     const ink = (p.role === 'GK' && p.team === 'home') || team.colour === '#ffc93c' && p.role !== 'GK' ? '#20242a' : '#fff';
     ctx.save(); ctx.translate(p.x, p.y + 21); ctx.scale(1.34, 1.34);
     ctx.rotate(p._lean || 0); ctx.translate(0, p._bob || 0);
-    fill(ink === '#fff' ? '#0005' : '#fff7'); rect(-14.5, -33.5, 29, 19);
-    align('center'); fill(ink); stroke(ink === '#fff' ? '#0009' : '#fffc'); lw(2.6); font(7.4, 1);
+    fill(ink === '#fff' ? '#0003' : '#fff5'); roundRect(-13, -32.5, 26, 17, 4); ctx.fill();
+    align('center'); fill(ink); stroke(ink === '#fff' ? '#000a' : '#fffd'); lw(2.4); font(7.6, 1);
     const surname = (p.name || '').split(' ').at(-1).toUpperCase();
     ctx.save(); ctx.scale(Math.min(1, 27 / Math.max(1, ctx.measureText(surname).width)), 1);
     ctx.strokeText(surname, 0, -28.8); text(surname, 0, -28.8); ctx.restore(); font(16.5, 1);
@@ -1441,11 +1442,11 @@ export function createRenderer(canvas) {
     drawGoals(state);
     const players = state.players.slice().sort((a, b) => a.y - b.y);
     for (const p of players) if (!p.sentOff) drawPlayer(state, p, screen === SCREEN_PLAY && state.players[state.controlled] === p);
-    for (const p of players) if (!p.sentOff) drawShirt(state, p);
     drawReferee(state);
     drawTrail(state.trail);
     drawBall(state.ball);
     if (state.phase === 'setpiece') drawSetpieceAim(state);
+    for (const p of players) if (!p.sentOff) drawShirt(state, p);
     drawParticles(state.particles);
     if (state.venue && state.venue.rain) drawRain(state.time, true);
     drawMotes(state.time, true);
