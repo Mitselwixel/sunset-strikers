@@ -190,13 +190,15 @@ export function createRenderer(canvas) {
       ? `${c.matches} played · ${c.wins}W ${c.draws}D ${c.losses}L · ${c.gf}–${c.ga} goals · ${c.cups} cup${c.cups === 1 ? '' : 's'} · ${c.cleanSheets} clean sheets`
       : 'Your first cup run starts here — badges are saved between visits', x + 150, y + 16);
     BADGES.forEach((badge, i) => {
-      const bx = x + w - 196 + i * 32;
+      const bx = x + w - 272 + i * 46;
       const owned = c.badges.includes(badge.id);
       fill(owned ? '#ffd166' : 'rgba(255,255,255,0.14)');
-      disc(bx, y + 15, 12);
+      disc(bx, y + 11, 10);
       fill(owned ? '#1c2430' : PALETTE.muted);
-      font(13, 1); align('center');
-      text(badge.mark, bx, y + 16);
+      font(11, 1); align('center');
+      text(badge.mark, bx, y + 12);
+      fill(owned ? PALETTE.banner : PALETTE.muted); font(7, 1);
+      text(badge.label.toUpperCase().replace('CHAMPION', 'CHAMP'), bx, y + 25);
     });
     align('left');
   }
@@ -272,15 +274,16 @@ export function createRenderer(canvas) {
     font(54, 1); align('center');
     text('SUNSET CUP', FIELD.width / 2, PITCH.y + PITCH.height / 2);
     ctx.restore();
-    const boards = ['SUNSET CUP', 'EMBER FC', 'SOLAR', 'HARBOUR', 'CINDER', 'AZURE'];
+    const boards = ['SUNSET', 'EMBER', 'SOLAR', 'HARBOUR', 'CINDER', 'AZURE'];
     font(10, 1); align('center');
     for (let i = 0; i < 6; i += 1) {
-      const x = PITCH.x + i * PITCH.width / 6;
+      const bw = (PITCH.width - 160) / 6;
+      const x = PITCH.x + 80 + i * bw;
       const y = PITCH.y + PITCH.height + 3;
       fill(i % 2 ? '#10251a' : '#173b28');
-      rect(x, y, PITCH.width / 6 - 2, 12);
+      rect(x, y, bw - 2, 12);
       fill(i % 2 ? '#ffd166' : '#c8fff4');
-      text(boards[i], x + PITCH.width / 12, y + 6.5);
+      text(boards[i], x + bw / 2, y + 6.5);
     }
     stroke(PALETTE.line);
     lw(2);
@@ -351,6 +354,7 @@ export function createRenderer(canvas) {
     const bob = -Math.abs(Math.cos(phase)) * 2.2 * run - jump;
     const lean = Math.max(-0.16, Math.min(0.16, vx / 1500)) + (p.stumble > 0 ? Math.sin(state.time * 24 + seed) * 0.08 : 0)
       + (p.tackleIn > 0 ? Math.cos(p.facing || 0) * 0.22 : 0);
+    p._lean = lean; p._bob = bob;
     const skin = ['#f0c297', '#d9a37e', '#b97852', '#8a5638'][seed % 4];
     const hair = ['#201713', '#4a2d1d', '#7a4a24', '#d8c49a', '#111111'][seed % 5];
     fill('rgba(20,30,20,0.28)');
@@ -425,12 +429,6 @@ export function createRenderer(canvas) {
     stroke('rgba(255,190,110,0.8)'); lw(2);
     ctx.beginPath(); ctx.arc(headX, -42, 8.4, Math.PI * 0.9, Math.PI * 1.55); ctx.stroke();
     if (controlled) drawBlob(18, -38, 0.3, state.time, celebrating);
-    const ink = (p.role === 'GK' && p.team === 'home') || team.colour === '#ffc93c' && p.role !== 'GK' ? '#20242a' : '#fff';
-    align('center'); fill(ink); stroke(ink === '#fff' ? '#0009' : '#fffc'); lw(2.4); font(7, 1);
-    const surname = (p.name || '').split(' ').at(-1).toUpperCase();
-    ctx.save(); ctx.scale(Math.min(1, 26 / Math.max(1, ctx.measureText(surname).width)), 1);
-    ctx.strokeText(surname, 0, -28.6); text(surname, 0, -28.6); ctx.restore(); font(16, 1);
-    ctx.strokeText(String(p.shirt || p.num), 0, -18.4); text(String(p.shirt || p.num), 0, -18.4);
     ctx.restore();
     if (p.booked || p.sentOff) {
       fill(p.sentOff ? '#e63b2e' : '#ffd21f');
@@ -442,6 +440,20 @@ export function createRenderer(canvas) {
       fill(frac > 0.5 ? '#7ec850' : frac > 0.25 ? '#ffd166' : '#ff5a3c');
       rect(p.x - 20, p.y + 32, 40 * frac, 5);
     }
+  }
+
+  function drawShirt(state, p) {
+    const team = teamOf(state, p.team);
+    const ink = (p.role === 'GK' && p.team === 'home') || team.colour === '#ffc93c' && p.role !== 'GK' ? '#20242a' : '#fff';
+    ctx.save(); ctx.translate(p.x, p.y + 21); ctx.scale(1.34, 1.34);
+    ctx.rotate(p._lean || 0); ctx.translate(0, p._bob || 0);
+    fill(ink === '#fff' ? '#0005' : '#fff7'); rect(-14.5, -33.5, 29, 19);
+    align('center'); fill(ink); stroke(ink === '#fff' ? '#0009' : '#fffc'); lw(2.6); font(7.4, 1);
+    const surname = (p.name || '').split(' ').at(-1).toUpperCase();
+    ctx.save(); ctx.scale(Math.min(1, 27 / Math.max(1, ctx.measureText(surname).width)), 1);
+    ctx.strokeText(surname, 0, -28.8); text(surname, 0, -28.8); ctx.restore(); font(16.5, 1);
+    ctx.strokeText(String(p.shirt || p.num), 0, -18.6); text(String(p.shirt || p.num), 0, -18.6);
+    ctx.restore();
   }
 
   const motes = [];
@@ -1428,7 +1440,8 @@ export function createRenderer(canvas) {
     drawMotes(state.time, false);
     drawGoals(state);
     const players = state.players.slice().sort((a, b) => a.y - b.y);
-    for (const p of players) drawPlayer(state, p, screen === SCREEN_PLAY && state.players[state.controlled] === p);
+    for (const p of players) if (!p.sentOff) drawPlayer(state, p, screen === SCREEN_PLAY && state.players[state.controlled] === p);
+    for (const p of players) if (!p.sentOff) drawShirt(state, p);
     drawReferee(state);
     drawTrail(state.trail);
     drawBall(state.ball);
@@ -1583,7 +1596,7 @@ export function createRenderer(canvas) {
         const h1 = Math.sin(i * 127.1) * 43758.5453;
         const h2 = Math.sin(i * 311.7) * 12543.123;
         const fx = (h1 - Math.floor(h1)) * FIELD.width;
-        const fy = ((h2 - Math.floor(h2)) * FIELD.height + progress * (260 + (i % 7) * 35)) % FIELD.height;
+        const fy = 118 + ((h2 - Math.floor(h2)) * 430 + progress * (260 + (i % 7) * 35)) % 430;
         ctx.save();
         ctx.translate(fx + Math.sin(progress * 9 + i) * 14, fy);
         ctx.rotate(progress * 7 + i);
