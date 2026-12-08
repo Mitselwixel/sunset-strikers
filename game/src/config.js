@@ -51,19 +51,16 @@ export const TACTICS = [{id:'attacking',label:'Attacking',desc:'Players push up,
 export const COMMENTARY = {hold:3.5};
 export const PALETTE = {line:'#ffffffd9',net:'#ffffff8c',post:'#f4f6f8',ball:'#f8f9fa',ballPanel:'#22262b',
   text:'#f4f6f8',muted:'#b9c4b0',panel:'#0a1a12d1',banner:'#ffd166',shadow:'#00000047',standDark:'#0d1f14'};
-export function playerRating(p) {
-  const s = p.stats || {}; let raw = 6;
-  const weights = {goals:1.05, onTarget:0.22, xg:0.45, passes:0.04, tackles:0.18, saves:0.35,
-    skills:0.14, fouls:-0.14, cards:-0.7};
-  for (const k in weights) raw += (s[k] || 0) * weights[k];
-  return Math.max(4, Math.min(10, raw)); }
+export function playerRating(p) { const s=p.stats||{}; let raw=6;
+  const weights={goals:1.05,onTarget:0.22,xg:0.45,passes:0.04,tackles:0.18,saves:0.35,skills:0.14,fouls:-0.14,cards:-0.7};
+  for(const k in weights)raw+=(s[k]||0)*weights[k]; return Math.max(4,Math.min(10,raw)); }
 export const FONT = 'system-ui, -apple-system, "Segoe UI", sans-serif';
 export const BEST_KEY = 'sunset-strikers.best'; export const CUP_KEY = 'sunset-strikers.cup';
 export const CAREER_KEY = 'sunset-strikers.career';
 export const BADGES = [{id:'first-win', label:'First Win', mark:'★'}, {id:'clean-sheet', label:'Clean Sheet', mark:'◆'},
   {id:'hat-trick', label:'Hat-Trick', mark:'⚽'}, {id:'comeback', label:'Comeback', mark:'↺'},
   {id:'fair-play', label:'Fair Play', mark:'♥'}, {id:'cup-champion', label:'Cup Champion', mark:'♛'}];
-export function blankCareer() { return {matches:0, wins:0, draws:0, losses:0, gf:0, ga:0, cups:0, cleanSheets:0, badges:[]}; }
+export function blankCareer() {return {matches:0,wins:0,draws:0,losses:0,gf:0,ga:0,cups:0,cleanSheets:0,badges:[]}; }
 export function normalizeCareer(raw) {
   const c = blankCareer(); if (!raw || typeof raw !== 'object') return c;
   for (const k of Object.keys(c)) if (k !== 'badges') c[k] = Math.max(0, Math.floor(Number(raw[k]) || 0));

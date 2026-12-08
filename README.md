@@ -31,7 +31,8 @@ shirt carries a clear surname above a big back number from the named squad.
 Goalkeepers wear contrasting kits, and the referee is separately dressed. They sprint, lean,
 tackle and celebrate, with
 real ball physics: friction, spin and Magnus curve,
-squash-and-stretch, predictive goalkeepers, and an AI side that dribbles,
+squash-and-stretch, predictive goalkeepers who read fast shots toward the
+goal line, and an AI side that dribbles,
 passes, presses and shoots.
 
 Before kick-off, pick your side: four teams with different ratings and named

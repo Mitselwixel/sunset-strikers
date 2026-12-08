@@ -488,8 +488,8 @@ export function createWorld(random, options) {
       if (dBall < 150 && Math.abs(b.y - gy) < GOAL.mouth) { p.tx = b.x; p.ty = b.y; p.wantKick = 'clear'; }
       else {
         const speed = Math.hypot(b.vx, b.vy); let ty;
-        if (speed > 140 && Math.sign(b.vx) === (p.team === 'home' ? 1 : -1)) {
-          const t = (myGoalX - b.x) / b.vx; ty = (t > 0 && t < 1.5) ? b.y + b.vy * t : b.y + b.vy * skill.gkPredict;
+        if (speed > 220 && Math.sign(b.vx) === (p.team === 'home' ? -1 : 1)) {
+          const t = (myGoalX - b.x) / b.vx; ty = (t > 0 && t < 1.5) ? b.y + b.vy * t * (0.18 + skill.gkPredict) : b.y + b.vy * skill.gkPredict;
         } else ty = b.y + b.vy * skill.gkPredict;
         p.tx = myGoalX + (p.team === 'home' ? 34 : -34);
         p.ty = clamp(ty, gy - GOAL.mouth / 2 + 10, gy + GOAL.mouth / 2 - 10); p.wantKick = null;
@@ -504,7 +504,7 @@ export function createWorld(random, options) {
           if (opp.team !== p.team && !opp.sentOff) nearestOpp = Math.min(nearestOpp, dist(p.x, p.y, opp.x, opp.y));
         }
         if (dGoal < skill.shootRange * tac.rangeMul && random() < tac.shootP) { p.wantKick = 'shoot'; p.tx = oppGoalX; p.ty = gy; }
-        else if (nearestOpp > 34 && nearestOpp < 96 && p.skillCd <= 0 && p.stamina >= SKILL.stamina && random() < 0.42) { p.wantKick = 'skill'; p.tx = oppGoalX; p.ty = gy; }
+        else if (dGoal < 700 && nearestOpp > 36 && nearestOpp < 90 && p.skillCd <= 0 && p.stamina >= SKILL.stamina && random() < 0.24) { p.wantKick = 'skill'; p.tx = oppGoalX; p.ty = gy; }
         else if (nearestOpp < 70 && random() < 0.7) { p.wantKick = 'pass'; p.tx = oppGoalX; p.ty = gy; }
         else { p.wantKick = null; p.tx = oppGoalX; p.ty = gy + (random() - 0.5) * 160; }
       } else {

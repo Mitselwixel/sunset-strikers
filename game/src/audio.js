@@ -1,11 +1,11 @@
 export function createAudio() {
-  let ctx = null; let master = null; let ambienceNodes = null; let muted = false; let noiseBuf = null;
-  function ensure() { if (ctx) { if (ctx.state === 'suspended') ctx.resume(); return ctx; }
-    try { const AC = window.AudioContext || window.webkitAudioContext;
-      ctx = new AC(); master = ctx.createGain(); master.gain.value = muted ? 0 : 0.9; master.connect(ctx.destination);
-      noiseBuf = ctx.createBuffer(1, ctx.sampleRate, ctx.sampleRate); const data = noiseBuf.getChannelData(0);
-      for (let i = 0; i < ctx.sampleRate; i += 1) data[i] = Math.random() * 2 - 1;
-    } catch { ctx = null; } return ctx; }
+  let ctx=null,master=null,ambienceNodes=null,muted=false,noiseBuf=null;
+  function ensure() { if (ctx) { if (ctx.state==='suspended') ctx.resume(); return ctx; }
+    try { const AC=window.AudioContext||window.webkitAudioContext;
+      ctx=new AC(); master=ctx.createGain(); master.gain.value=muted?0:0.9; master.connect(ctx.destination);
+      noiseBuf=ctx.createBuffer(1,ctx.sampleRate,ctx.sampleRate); const data=noiseBuf.getChannelData(0);
+      for (let i=0;i<ctx.sampleRate;i+=1) data[i]=Math.random()*2-1;
+    } catch { ctx=null; } return ctx; }
   function envelope(c, t, vol, dur, attack) { const gain = c.createGain();
     gain.gain.setValueAtTime(attack ? 0.0001 : vol, t);
     if (attack) gain.gain.exponentialRampToValueAtTime(vol, t + 0.12);
