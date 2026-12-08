@@ -18,7 +18,8 @@ visits, with six unlockable badges — First Win, Clean Sheet, Hat-Trick,
 Comeback, Fair Play and Cup Champion — shown before kick-off and at full time.
 Matches last two minutes
 under a sunset sky (or day / night, clear / rain — your pick), in a floodlit
-broadcast stadium with tiered crowds and LED hoardings. A golden-hour
+broadcast stadium with tiered crowds, banner rails, floodlight towers and LED
+hoardings. A golden-hour
 broadcast grade washes the checker-mown pitch in warm light, with long
 player shadows and rim-lit kits. Hosts **Bimo** (green cap and shirt,
 glasses) and **Blob** (white, pink cheeks, riding Bimo's shoulder) welcome
@@ -41,24 +42,30 @@ defensive) and the venue. The shape and tactic really change how your team
 plays. Three difficulties (Amateur / Pro / Legend, keys 1/2/3) move only the
 opposition — reaction time, pressing, finishing, keeper prediction.
 
-On the pitch: charge shots and bend them, slip through balls into space,
-switch player, tackle, sprint on a stamina meter, and use a two-player bench
+On the pitch: charge shots and bend them (watch the sweet-spot marker),
+slip through balls into space (the target ring shows where it is going),
+burst past a defender with an **E skill flick** — beat him cleanly and it
+is a nutmeg, with stamina cost and cooldown — switch player, tackle, sprint
+on a stamina meter, and use a two-player bench
 (B brings on fresh legs for your tiredest outfielder, with a fourth-official
 board; the opposition substitutes too). Take real restarts —
 throw-ins, corners and goal kicks with an aim arrow. A referee shadows play:
 rough lunges are whistled as fouls, with defensive walls at free kicks,
 penalties from the spot, yellow/red cards and sendings-off. Goals bring confetti, a
-named-scorer banner, crowd eruption and a render-only replay. A broadcast
+named-scorer banner and card (time, xG and live rating), crowd eruption and a
+letterboxed render-only replay. A broadcast
 camera tracks the ball and pushes in for dead balls, goals and replays, while
 a live radar minimap keeps every player in view; nameplates identify the
 controlled player and the ball carrier, and a synthesised crowd bed runs under whistles, card stings
 and save reactions.
 The live HUD
-tracks shots, expected goals (xG), fouls, possession, momentum, win probability
-and stamina, with a
+tracks shots, expected goals (xG), fouls, possession, momentum, win probability,
+stamina and the controlled player's **live rating** (★, counted from goals,
+chances, passes, tackles, saves, skill moves, fouls and cards), with a
 commentary ticker calling the big moments by player name. The broadcast clock
 counts up from kick-off, matching scorer times. Full time opens the
-**Match Centre**: named scorers with their xG, man of the match, a momentum
+**Match Centre**: named scorers with their xG, man of the match with his
+rating, the top three ratings, a momentum
 graph, stat bars (shots, on target, xG, possession, pass accuracy, passes,
 tackles, fouls/cards, saves) and a shot map — every number counted from the match just
 played.
@@ -81,6 +88,7 @@ code.
 | Space (hold) | Charge a shot — release to shoot, harder and with more bend the longer you hold |
 | X | Pass to the most open teammate |
 | V | Through ball — lead a runner into space |
+| E | Skill flick — burst past a defender (nutmeg if he is beaten cleanly) |
 | Q | Switch controlled player |
 | B | Substitute — fresh legs for the tiredest outfielder (two per match) |
 | C | Tackle |
