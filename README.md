@@ -18,7 +18,9 @@ visits, with six unlockable badges — First Win, Clean Sheet, Hat-Trick,
 Comeback, Fair Play and Cup Champion — shown before kick-off and at full time.
 Matches last two minutes
 under a sunset sky (or day / night, clear / rain — your pick), in a floodlit
-broadcast stadium with tiered crowds and LED hoardings. Procedurally animated
+broadcast stadium with tiered crowds and LED hoardings. A golden-hour
+broadcast grade washes the checker-mown pitch in warm light, with long
+player shadows and rim-lit kits. Procedurally animated
 footballers sprint, lean, tackle and celebrate in striped or sashed kits, with
 real ball physics: friction, spin and Magnus curve,
 squash-and-stretch, predictive goalkeepers, and an AI side that dribbles,
