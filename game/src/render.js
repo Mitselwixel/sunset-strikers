@@ -1,6 +1,6 @@
 // Drawing only: state + screen in, pixels out; 1280x720 field scaled/centred.
 
-import { BALL, CELEBRATION_SECONDS, COMMENTARY, CUP_ROUNDS, DIFFICULTY, FIELD, FONT, FORMATIONS, GOAL, MATCH_SECONDS, MOTES, PALETTE, PITCH, PLAYER, RAIN, STAMINA, TACTICS, TEAM, TEAMS, TIMES, TOAST, TRAIL, VENUES, WEATHERS } from './config.js';
+import { BADGES, BALL, CELEBRATION_SECONDS, COMMENTARY, CUP_ROUNDS, DIFFICULTY, FIELD, FONT, FORMATIONS, GOAL, MATCH_SECONDS, MOTES, PALETTE, PITCH, PLAYER, RAIN, STAMINA, TACTICS, TEAM, TEAMS, TIMES, TOAST, TRAIL, VENUES, WEATHERS, normalizeCareer } from './config.js';
 import { createRandom } from './random.js';
 
 export const SCREEN_TITLE = 'title';
@@ -23,14 +23,12 @@ function fmtClock(seconds) {
 export function createRenderer(canvas) {
   const ctx = canvas.getContext('2d');
   let scale = 1; let ox = 0; let oy = 0; let dpr = 1;
-  // Trauma shake + goal flash decay per frame; HUD is never shaken.
   let shakeAmp = 0;
   let shakeFrame = 0;
   let shakeLen = 0;
   let flashFrames = 0;
   const selectRegions = []; // team-select hit regions, rebuilt per draw
 
-  // Fixed crowd seats/colours/phases: rows of people, no flicker.
   const crowd = [];
   {
     const rnd = createRandom(20261207);
@@ -73,6 +71,47 @@ export function createRenderer(canvas) {
     ctx.arcTo(x, y + h, x, y, r);
     ctx.arcTo(x, y, x + w, y, r);
     ctx.closePath();
+  }
+
+  function panel(x, y, w, h, r = 10, fill = PALETTE.panel, stroke = 'rgba(255,255,255,0.25)') {
+    ctx.fillStyle = fill; roundRect(x, y, w, h, r); ctx.fill();
+    if (stroke) { ctx.strokeStyle = stroke; ctx.lineWidth = 1; ctx.stroke(); }
+  }
+
+  function drawTrophy(x, y, s = 1) {
+    ctx.save(); ctx.translate(x, y); ctx.scale(s, s);
+    ctx.fillStyle = '#ffd166'; ctx.strokeStyle = '#b97d16'; ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.moveTo(-18, -24); ctx.lineTo(18, -24); ctx.lineTo(14, 4);
+    ctx.quadraticCurveTo(10, 18, 0, 18); ctx.quadraticCurveTo(-10, 18, -14, 4); ctx.closePath(); ctx.fill(); ctx.stroke();
+    ctx.beginPath(); ctx.arc(-20, -12, 10, Math.PI * 0.45, Math.PI * 1.45); ctx.stroke();
+    ctx.beginPath(); ctx.arc(20, -12, 10, -Math.PI * 0.45, Math.PI * 0.55); ctx.stroke();
+    ctx.fillRect(-4, 18, 8, 12); ctx.fillRect(-16, 30, 32, 6);
+    ctx.fillStyle = '#fff3c4'; ctx.fillRect(-12, -20, 6, 28);
+    ctx.restore();
+  }
+
+  function drawCareerStrip(raw, x, y, w) {
+    const c = normalizeCareer(raw);
+    ctx.fillStyle = 'rgba(255,209,102,0.10)';
+    roundRect(x, y, w, 30, 9); ctx.fill();
+    ctx.strokeStyle = 'rgba(255,209,102,0.45)'; ctx.lineWidth = 1; ctx.stroke();
+    ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
+    ctx.fillStyle = PALETTE.banner; ctx.font = `bold 13px ${FONT}`;
+    ctx.fillText('CAREER CABINET', x + 14, y + 16);
+    ctx.fillStyle = PALETTE.text; ctx.font = `bold 14px ${FONT}`;
+    ctx.fillText(c.matches
+      ? `${c.matches} played · ${c.wins}W ${c.draws}D ${c.losses}L · ${c.gf}–${c.ga} goals · ${c.cups} cup${c.cups === 1 ? '' : 's'} · ${c.cleanSheets} clean sheets`
+      : 'Your first cup run starts here — badges are saved between visits', x + 150, y + 16);
+    BADGES.forEach((badge, i) => {
+      const bx = x + w - 196 + i * 32;
+      const owned = c.badges.includes(badge.id);
+      ctx.fillStyle = owned ? '#ffd166' : 'rgba(255,255,255,0.14)';
+      ctx.beginPath(); ctx.arc(bx, y + 15, 12, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = owned ? '#1c2430' : PALETTE.muted;
+      ctx.font = `bold 13px ${FONT}`; ctx.textAlign = 'center';
+      ctx.fillText(badge.mark, bx, y + 16);
+    });
+    ctx.textAlign = 'left';
   }
 
   function drawStands(time, excite, venue) {
@@ -291,7 +330,7 @@ export function createRenderer(canvas) {
     ctx.beginPath(); ctx.arc(headX + Math.cos(p.facing || 0) * 3, -37 + Math.sin(p.facing || 0) * 1.5, 1.1, 0, Math.PI * 2); ctx.fill();
     ctx.fillStyle = '#ffffff'; ctx.font = `bold 11px ${FONT}`;
     ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-    ctx.fillText(String(p.num), 0, -21);
+    ctx.fillText(String(p.shirt || p.num), 0, -21);
     ctx.restore();
     if (p.booked || p.sentOff) {
       ctx.fillStyle = p.sentOff ? '#e63b2e' : '#ffd21f';
@@ -484,6 +523,25 @@ export function createRenderer(canvas) {
     }
   }
 
+  function drawSubBoard(state) {
+    const board = state.subBoard;
+    if (!board || state.time - board.born > 4) return;
+    const x = FIELD.width - 356; const y = FIELD.height - 96;
+    ctx.save();
+    ctx.globalAlpha = Math.min(1, (4 - (state.time - board.born)) / 0.5);
+    ctx.fillStyle = PALETTE.panel;
+    roundRect(x, y, 340, 56, 10); ctx.fill();
+    ctx.strokeStyle = teamOf(state, board.team).colour; ctx.lineWidth = 2; ctx.stroke();
+    ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
+    ctx.fillStyle = '#57d977'; ctx.font = `bold 17px ${FONT}`;
+    ctx.fillText(`▲ ${board.shirt}  ${board.on}`, x + 16, y + 17);
+    ctx.fillStyle = '#ff7a6b';
+    ctx.fillText(`▼ ${board.offShirt}  ${board.off}`, x + 16, y + 40);
+    ctx.fillStyle = PALETTE.muted; ctx.font = `bold 12px ${FONT}`; ctx.textAlign = 'right';
+    ctx.fillText('SUB', x + 324, y + 17);
+    ctx.restore();
+  }
+
   function drawToasts(state) {
     const x = FIELD.width - 16 - TOAST.width;
     let y = 76;
@@ -602,12 +660,7 @@ export function createRenderer(canvas) {
   function drawScoreboard(state) {
     const w = 560; const h = 56;
     const x = (FIELD.width - w) / 2; const y = 10;
-    ctx.fillStyle = PALETTE.panel;
-    roundRect(x, y, w, h, 12);
-    ctx.fill();
-    ctx.strokeStyle = 'rgba(255,255,255,0.25)';
-    ctx.lineWidth = 1;
-    ctx.stroke();
+    panel(x, y, w, h, 12);
     ctx.textBaseline = 'middle';
     ctx.fillStyle = PALETTE.banner;
     ctx.font = `bold 11px ${FONT}`;
@@ -646,12 +699,7 @@ export function createRenderer(canvas) {
     const h = 92 + lines.length * 34;
     const x = (FIELD.width - w) / 2;
     const y = (FIELD.height - h) / 2;
-    ctx.fillStyle = PALETTE.panel;
-    roundRect(x, y, w, h, 14);
-    ctx.fill();
-    ctx.strokeStyle = accent || 'rgba(255,255,255,0.25)';
-    ctx.lineWidth = 1.5;
-    ctx.stroke();
+    panel(x, y, w, h, 14, PALETTE.panel, accent || 'rgba(255,255,255,0.25)');
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
     ctx.fillStyle = accent || PALETTE.text;
@@ -664,17 +712,11 @@ export function createRenderer(canvas) {
     });
   }
 
-  /** Match-stats HUD + shape/tactic chip. */
   function drawMatchStats(state) {
     const st = state.stats;
     const possTotal = st.possession.home + st.possession.away;
     const possHome = possTotal > 0 ? Math.round((st.possession.home / possTotal) * 100) : 50;
-    ctx.fillStyle = PALETTE.panel;
-    roundRect(16, 12, 330, 48, 10);
-    ctx.fill();
-    ctx.strokeStyle = 'rgba(255,255,255,0.25)';
-    ctx.lineWidth = 1;
-    ctx.stroke();
+    panel(16, 12, 330, 48);
     const cols = [
       { label: 'SHOTS', value: `${state.shots.home} – ${state.shots.away}` },
       { label: 'xG', value: `${st.xg.home.toFixed(2)} – ${st.xg.away.toFixed(2)}` },
@@ -694,11 +736,7 @@ export function createRenderer(canvas) {
     });
     const formIdx = FORMATIONS.findIndex((f) => f.slots === state.slots.home);
     const form = FORMATIONS[formIdx >= 0 ? formIdx : 0];
-    ctx.fillStyle = PALETTE.panel;
-    roundRect(934, 12, 330, 48, 10);
-    ctx.fill();
-    ctx.strokeStyle = 'rgba(255,255,255,0.25)';
-    ctx.stroke();
+    panel(934, 12, 330, 48);
     ctx.textAlign = 'right';
     ctx.fillStyle = PALETTE.text;
     ctx.font = `bold 17px ${FONT}`;
@@ -709,11 +747,7 @@ export function createRenderer(canvas) {
     const cp = state.players[state.controlled];
     if (cp && typeof cp.stamina === 'number') {
       const frac = Math.max(0, Math.min(1, cp.stamina / STAMINA.max));
-      ctx.fillStyle = PALETTE.panel;
-      roundRect(16, 66, 330, 22, 8);
-      ctx.fill();
-      ctx.strokeStyle = 'rgba(255,255,255,0.25)';
-      ctx.stroke();
+      panel(16, 66, 330, 22, 8);
       ctx.fillStyle = PALETTE.muted;
       ctx.font = `bold 11px ${FONT}`;
       ctx.textAlign = 'left';
@@ -733,17 +767,17 @@ export function createRenderer(canvas) {
       Math.floor((MATCH_SECONDS - state.clock) / 5)));
     const recent = (bins[binIdx] || 0) + (bins[binIdx - 1] || 0);
     const swing = Math.max(-1, Math.min(1, recent / 2.5));
-    ctx.fillStyle = PALETTE.panel;
-    roundRect(16, 92, 330, 20, 8);
-    ctx.fill();
-    ctx.strokeStyle = 'rgba(255,255,255,0.25)';
-    ctx.stroke();
+    panel(16, 92, 330, 20, 8);
     ctx.fillStyle = PALETTE.muted;
     ctx.font = `bold 10px ${FONT}`;
     ctx.textAlign = 'left';
     ctx.textBaseline = 'middle';
     ctx.fillText('MOMENTUM', 28, 102);
-    const barX = 112; const barW = 200;
+    const late = 1 - state.clock / MATCH_SECONDS;
+    const edge = (state.score.home - state.score.away) * (0.55 + late * 1.25)
+      + (st.xg.home - st.xg.away) * 0.45 + swing * 0.22;
+    const winPct = Math.round(100 / (1 + Math.exp(-edge)));
+    const barX = 112; const barW = 150;
     ctx.fillStyle = 'rgba(255,255,255,0.16)';
     ctx.fillRect(barX, 98, barW, 8);
     ctx.fillStyle = swing >= 0 ? teamOf(state, 'home').colour : teamOf(state, 'away').colour;
@@ -751,9 +785,12 @@ export function createRenderer(canvas) {
     else ctx.fillRect(barX + barW / 2 + (barW / 2) * swing, 98, (barW / 2) * -swing, 8);
     ctx.fillStyle = '#ffffff';
     ctx.fillRect(barX + barW / 2 - 1, 96, 2, 12);
+    ctx.fillStyle = PALETTE.banner;
+    ctx.font = `bold 11px ${FONT}`;
+    ctx.textAlign = 'right';
+    ctx.fillText(`WIN ${winPct}%`, 334, 102);
   }
 
-  /** Live commentary ticker. */
   function drawTicker(state) {
     const line = state.commentary;
     if (!line || !line.text) return;
@@ -787,8 +824,7 @@ export function createRenderer(canvas) {
     return `${Math.floor(s / 60)}'${String(s % 60).padStart(2, '0')}"`;
   }
 
-  /** Full-time Match Centre. */
-  function drawFullTime(state, best, cupResult) {
+  function drawFullTime(state, best, cupResult, career, newBadges) {
     const st = state.stats;
     const possTotal = st.possession.home + st.possession.away;
     const possHome = possTotal > 0 ? Math.round((st.possession.home / possTotal) * 100) : 50;
@@ -815,12 +851,7 @@ export function createRenderer(canvas) {
     }
     const w = 1000; const h = 648;
     const x = (FIELD.width - w) / 2; const y = 36;
-    ctx.fillStyle = PALETTE.panel;
-    roundRect(x, y, w, h, 14);
-    ctx.fill();
-    ctx.strokeStyle = PALETTE.banner;
-    ctx.lineWidth = 1.5;
-    ctx.stroke();
+    panel(x, y, w, h, 14, PALETTE.panel, PALETTE.banner);
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
     ctx.fillStyle = PALETTE.banner;
@@ -841,6 +872,7 @@ export function createRenderer(canvas) {
     ctx.fillStyle = cupResult && cupResult.champion ? PALETTE.banner : PALETTE.muted;
     ctx.font = `bold 18px ${FONT}`;
     ctx.fillText(cupLine, FIELD.width / 2, y + 118);
+    if (cupResult?.champion) { drawTrophy(x + 72, y + 96, 0.9); drawTrophy(x + w - 72, y + 96, 0.9); }
 
     const leftX = x + 36;
     ctx.textAlign = 'left';
@@ -869,12 +901,7 @@ export function createRenderer(canvas) {
       }
     }
     const motmY = y + 340;
-    ctx.fillStyle = 'rgba(255,209,102,0.12)';
-    roundRect(leftX, motmY, 272, 92, 10);
-    ctx.fill();
-    ctx.strokeStyle = 'rgba(255,209,102,0.55)';
-    ctx.lineWidth = 1;
-    ctx.stroke();
+    panel(leftX, motmY, 272, 92, 10, 'rgba(255,209,102,0.12)', 'rgba(255,209,102,0.55)');
     ctx.fillStyle = PALETTE.banner;
     ctx.font = `bold 13px ${FONT}`;
     ctx.fillText('MAN OF THE MATCH', leftX + 16, motmY + 20);
@@ -988,27 +1015,34 @@ export function createRenderer(canvas) {
     }
     ctx.fillStyle = PALETTE.muted;
     ctx.font = `13px ${FONT}`;
-    ctx.fillText('Bigger dot = better chance (xG)', mapX, mapY + mapH + 22);
-    ctx.fillText('White ring = goal', mapX, mapY + mapH + 44);
+    ctx.fillText('Bigger dot = better chance (xG)', mapX, mapY + mapH + 18);
+    ctx.fillText('White ring = goal', mapX, mapY + mapH + 38);
     ctx.fillStyle = home.colour;
     ctx.font = `bold 14px ${FONT}`;
-    ctx.fillText(`● ${home.name}`, mapX, mapY + mapH + 72);
+    ctx.fillText(`● ${home.name}`, mapX, mapY + mapH + 58);
     ctx.fillStyle = away.colour;
-    ctx.fillText(`● ${away.name}`, mapX, mapY + mapH + 94);
+    ctx.fillText(`● ${away.name}`, mapX, mapY + mapH + 78);
 
+    drawCareerStrip(career, x + 36, y + 596, w - 72);
+    if (newBadges?.length) {
+      ctx.fillStyle = '#1c2430';
+      roundRect(FIELD.width / 2 - 190, y + 574, 380, 20, 10); ctx.fill();
+      ctx.fillStyle = PALETTE.banner;
+      ctx.font = `bold 12px ${FONT}`; ctx.textAlign = 'center';
+      ctx.fillText(`NEW BADGE${newBadges.length > 1 ? 'S' : ''}: ${newBadges.map((id) => BADGES.find((b) => b.id === id)?.label).join(' · ')}`, FIELD.width / 2, y + 585);
+    }
     ctx.fillStyle = PALETTE.text;
-    ctx.font = `bold 18px ${FONT}`;
+    ctx.font = `bold 17px ${FONT}`;
     ctx.textAlign = 'center';
-    ctx.fillText('Press Enter for the next cup tie', FIELD.width / 2, y + h - 24);
+    ctx.fillText('Press Enter for the next cup tie', FIELD.width / 2, y + h - 7);
     if (best) {
       ctx.fillStyle = PALETTE.muted;
       ctx.font = `14px ${FONT}`;
       ctx.textAlign = 'right';
-      ctx.fillText(`Best home win: ${best}`, x + w - 24, y + h - 24);
+      ctx.fillText(`Best home win: ${best}`, x + w - 24, y + h - 7);
     }
   }
 
-  /** Wrap one line of 13px text to at most two lines inside maxWidth. */
   function wrapTwo(text, maxWidth) {
     ctx.font = `13px ${FONT}`;
     const words = text.split(' ');
@@ -1023,19 +1057,13 @@ export function createRenderer(canvas) {
     return lines.slice(0, 2);
   }
 
-  /** Team-select screen over attract mode. */
-  function drawSelect(state, sel) {
+  function drawSelect(state, sel, career) {
     const pick = sel || { team: 0, formation: 0, tactic: 1, row: 0 };
     selectRegions.length = 0;
     ctx.fillStyle = 'rgba(8, 20, 13, 0.72)';
     ctx.fillRect(0, 0, FIELD.width, FIELD.height);
     const px = 80; const py = 28; const pw = 1120; const ph = 664;
-    ctx.fillStyle = PALETTE.panel;
-    roundRect(px, py, pw, ph, 16);
-    ctx.fill();
-    ctx.strokeStyle = 'rgba(255,255,255,0.25)';
-    ctx.lineWidth = 1.5;
-    ctx.stroke();
+    panel(px, py, pw, ph, 16);
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
     ctx.fillStyle = PALETTE.banner;
@@ -1124,6 +1152,25 @@ export function createRenderer(canvas) {
       ctx.stroke();
       ctx.setLineDash([]);
     }
+    function optionBox(kind, i, x, y, w, h, chosen, label, sub = '') {
+      ctx.fillStyle = chosen ? 'rgba(255,209,102,0.16)' : 'rgba(255,255,255,0.06)';
+      roundRect(x, y, w, h, h < 30 ? 8 : 10); ctx.fill();
+      ctx.strokeStyle = chosen ? PALETTE.banner : 'rgba(255,255,255,0.25)';
+      ctx.lineWidth = chosen ? 2.5 : 1.5;
+      roundRect(x, y, w, h, h < 30 ? 8 : 10); ctx.stroke();
+      ctx.fillStyle = PALETTE.text; ctx.textAlign = 'center';
+      ctx.font = `bold ${h < 30 ? 15 : 19}px ${FONT}`;
+      ctx.fillText(label, x + w / 2, y + (sub ? 18 : h / 2 + 1));
+      if (sub) {
+        ctx.fillStyle = PALETTE.muted; ctx.font = `13px ${FONT}`;
+        ctx.fillText(sub, x + w / 2, y + 40);
+      }
+      selectRegions.push({ kind, index: i, x, y, w, h });
+    }
+    function focusBox(x, y, w) {
+      ctx.strokeStyle = 'rgba(255,209,102,0.7)'; ctx.lineWidth = 2; ctx.setLineDash([6, 4]);
+      roundRect(x, y, w, 36, 10); ctx.stroke(); ctx.setLineDash([]);
+    }
 
     const formY = py + 340;
     ctx.textAlign = 'left';
@@ -1131,23 +1178,7 @@ export function createRenderer(canvas) {
     ctx.font = `bold 16px ${FONT}`;
     ctx.fillText('FORMATION', 104, formY);
     FORMATIONS.forEach((form, i) => {
-      const fx = 104 + i * 226; const fw = 210; const fh = 52;
-      const chosen = pick.formation === i;
-      ctx.fillStyle = chosen ? 'rgba(255,209,102,0.16)' : 'rgba(255,255,255,0.06)';
-      roundRect(fx, formY + 12, fw, fh, 10);
-      ctx.fill();
-      ctx.strokeStyle = chosen ? PALETTE.banner : 'rgba(255,255,255,0.25)';
-      ctx.lineWidth = chosen ? 2.5 : 1.5;
-      roundRect(fx, formY + 12, fw, fh, 10);
-      ctx.stroke();
-      ctx.fillStyle = PALETTE.text;
-      ctx.font = `bold 19px ${FONT}`;
-      ctx.textAlign = 'center';
-      ctx.fillText(form.label, fx + fw / 2, formY + 30);
-      ctx.fillStyle = PALETTE.muted;
-      ctx.font = `13px ${FONT}`;
-      ctx.fillText(form.tag, fx + fw / 2, formY + 52);
-      selectRegions.push({ kind: 'formation', index: i, x: fx, y: formY + 12, w: fw, h: fh });
+      optionBox('formation', i, 104 + i * 226, formY + 12, 210, 52, pick.formation === i, form.label, form.tag);
     });
     if (pick.row === 1) rowBox(formY, 64);
     const mpX = 806; const mpY = formY - 6; const mpW = 176; const mpH = 92;
@@ -1181,20 +1212,7 @@ export function createRenderer(canvas) {
     ctx.font = `bold 16px ${FONT}`;
     ctx.fillText('TACTIC', 104, tacY);
     TACTICS.forEach((tac, i) => {
-      const tx = 104 + i * 226; const tw = 210; const th = 52;
-      const chosen = pick.tactic === i;
-      ctx.fillStyle = chosen ? 'rgba(255,209,102,0.16)' : 'rgba(255,255,255,0.06)';
-      roundRect(tx, tacY + 12, tw, th, 10);
-      ctx.fill();
-      ctx.strokeStyle = chosen ? PALETTE.banner : 'rgba(255,255,255,0.25)';
-      ctx.lineWidth = chosen ? 2.5 : 1.5;
-      roundRect(tx, tacY + 12, tw, th, 10);
-      ctx.stroke();
-      ctx.fillStyle = PALETTE.text;
-      ctx.font = `bold 19px ${FONT}`;
-      ctx.textAlign = 'center';
-      ctx.fillText(tac.label, tx + tw / 2, tacY + 38);
-      selectRegions.push({ kind: 'tactic', index: i, x: tx, y: tacY + 12, w: tw, h: th });
+      optionBox('tactic', i, 104 + i * 226, tacY + 12, 210, 52, pick.tactic === i, tac.label);
     });
     if (pick.row === 2) rowBox(tacY, 64);
     ctx.fillStyle = PALETTE.muted;
@@ -1208,64 +1226,21 @@ export function createRenderer(canvas) {
     ctx.font = `bold 16px ${FONT}`;
     ctx.textAlign = 'left';
     ctx.fillText('TIME', 104, venY + 12);
-    TIMES.forEach((t, i) => {
-      const tx = 180 + i * 84; const tw = 76; const th = 24;
-      const chosen = timeIdx === i;
-      ctx.fillStyle = chosen ? 'rgba(255,209,102,0.16)' : 'rgba(255,255,255,0.06)';
-      roundRect(tx, venY, tw, th, 8);
-      ctx.fill();
-      ctx.strokeStyle = chosen ? PALETTE.banner : 'rgba(255,255,255,0.25)';
-      ctx.lineWidth = chosen ? 2 : 1;
-      roundRect(tx, venY, tw, th, 8);
-      ctx.stroke();
-      ctx.fillStyle = PALETTE.text;
-      ctx.font = `bold 15px ${FONT}`;
-      ctx.textAlign = 'center';
-      ctx.fillText(t.label, tx + tw / 2, venY + 13);
-      selectRegions.push({ kind: 'time', index: i, x: tx, y: venY, w: tw, h: th });
-    });
-    if (pick.row === 3) {
-      ctx.strokeStyle = 'rgba(255,209,102,0.7)';
-      ctx.lineWidth = 2;
-      ctx.setLineDash([6, 4]);
-      roundRect(172, venY - 6, 268, 36, 10);
-      ctx.stroke();
-      ctx.setLineDash([]);
-    }
+    TIMES.forEach((t, i) => optionBox('time', i, 180 + i * 84, venY, 76, 24, timeIdx === i, t.label));
+    if (pick.row === 3) focusBox(172, venY - 6, 268);
     ctx.fillStyle = PALETTE.banner;
     ctx.font = `bold 16px ${FONT}`;
     ctx.textAlign = 'left';
     ctx.fillText('WEATHER', 462, venY + 12);
-    WEATHERS.forEach((w, i) => {
-      const wx = 546 + i * 84; const ww = 76; const wh = 24;
-      const chosen = rainIdx === i;
-      ctx.fillStyle = chosen ? 'rgba(255,209,102,0.16)' : 'rgba(255,255,255,0.06)';
-      roundRect(wx, venY, ww, wh, 8);
-      ctx.fill();
-      ctx.strokeStyle = chosen ? PALETTE.banner : 'rgba(255,255,255,0.25)';
-      ctx.lineWidth = chosen ? 2 : 1;
-      roundRect(wx, venY, ww, wh, 8);
-      ctx.stroke();
-      ctx.fillStyle = PALETTE.text;
-      ctx.font = `bold 15px ${FONT}`;
-      ctx.textAlign = 'center';
-      ctx.fillText(w.label, wx + ww / 2, venY + 13);
-      selectRegions.push({ kind: 'rain', index: i, x: wx, y: venY, w: ww, h: wh });
-    });
-    if (pick.row === 4) {
-      ctx.strokeStyle = 'rgba(255,209,102,0.7)';
-      ctx.lineWidth = 2;
-      ctx.setLineDash([6, 4]);
-      roundRect(538, venY - 6, 184, 36, 10);
-      ctx.stroke();
-      ctx.setLineDash([]);
-    }
+    WEATHERS.forEach((w, i) => optionBox('rain', i, 546 + i * 84, venY, 76, 24, rainIdx === i, w.label));
+    if (pick.row === 4) focusBox(538, venY - 6, 184);
     ctx.fillStyle = PALETTE.muted;
     ctx.font = `13px ${FONT}`;
     ctx.textAlign = 'left';
     ctx.fillText(`${TIMES[timeIdx].label} · ${WEATHERS[rainIdx].label}`, 716, venY + 12);
 
-    const kbX = (FIELD.width - 320) / 2; const kbY = py + 552; const kbW = 320; const kbH = 58;
+    drawCareerStrip(career, 104, py + 542, 1072);
+    const kbX = (FIELD.width - 320) / 2; const kbY = py + 578; const kbW = 320; const kbH = 42;
     ctx.fillStyle = pick.row === 5 ? '#ffd166' : '#e8b64c';
     roundRect(kbX, kbY, kbW, kbH, 12);
     ctx.fill();
@@ -1283,10 +1258,10 @@ export function createRenderer(canvas) {
 
     ctx.fillStyle = PALETTE.muted;
     ctx.font = `15px ${FONT}`;
-    ctx.fillText(`Difficulty: ${DIFFICULTY[state.difficulty].label} — change it on the title screen (1 / 2 / 3)`, FIELD.width / 2, py + 624);
+    ctx.fillText(`Difficulty: ${DIFFICULTY[state.difficulty].label} — change it on the title screen (1 / 2 / 3)`, FIELD.width / 2, py + 634);
     ctx.fillStyle = PALETTE.text;
     ctx.font = `15px ${FONT}`;
-    ctx.fillText('↑ ↓ choose a row  ·  ← → change  ·  Enter confirm  ·  or click', FIELD.width / 2, py + 648);
+    ctx.fillText('↑ ↓ choose a row  ·  ← → change  ·  Enter confirm  ·  or click', FIELD.width / 2, py + 652);
   }
 
   function draw(state, screen, best, ui) {
@@ -1295,7 +1270,6 @@ export function createRenderer(canvas) {
     ctx.clearRect(-ox / scale, -oy / scale, FIELD.width + (2 * ox) / scale, FIELD.height + (2 * oy) / scale);
     ctx.fillStyle = PALETTE.standDark;
     ctx.fillRect(-ox / scale, -oy / scale, FIELD.width + (2 * ox) / scale, FIELD.height + (2 * oy) / scale);
-    // Screen shake, play field only.
     ctx.save();
     if (shakeFrame < shakeLen && shakeAmp > 0) {
       const a = Math.max(1, Math.round(shakeAmp * (1 - shakeFrame / shakeLen)));
@@ -1304,6 +1278,14 @@ export function createRenderer(canvas) {
       ctx.translate(sx, sy);
       shakeFrame += 1;
     } else { shakeAmp = 0; shakeFrame = 0; shakeLen = 0; }
+    if (screen === SCREEN_PLAY || screen === SCREEN_PAUSED) {
+      const zoom = state.phase === 'replay' ? 1.06 : 1.035;
+      const panX = Math.max(-24, Math.min(24, (FIELD.width / 2 - state.ball.x) * (zoom - 1)));
+      const panY = Math.max(-14, Math.min(14, (FIELD.height / 2 - state.ball.y) * (zoom - 1)));
+      ctx.translate(FIELD.width / 2 + panX, FIELD.height / 2 + panY);
+      ctx.scale(zoom, zoom);
+      ctx.translate(-FIELD.width / 2, -FIELD.height / 2);
+    }
     drawStands(state.time, state.phase === 'goal' ? 1 : 0, state.venue);
     drawPitch(state.venue);
     if (state.venue && state.venue.rain) drawRain(state.time, false);
@@ -1319,6 +1301,20 @@ export function createRenderer(canvas) {
     if (state.venue && state.venue.rain) drawRain(state.time, true);
     drawMotes(state.time, true);
     drawBarks(state);
+    if (screen === SCREEN_PLAY && state.phase !== 'setpiece') {
+      const labelled = new Set([state.controlled, state.players.findIndex((p) => p.hasBall)]);
+      ctx.font = `bold 11px ${FONT}`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      for (const i of labelled) {
+        const p = state.players[i];
+        if (!p?.name || p.sentOff) continue;
+        const label = p.name.split(' ').at(-1).toUpperCase();
+        const w = ctx.measureText(label).width + 14;
+        ctx.fillStyle = 'rgba(8,20,13,0.72)';
+        roundRect(p.x - w / 2, p.y - 48, w, 17, 8); ctx.fill();
+        ctx.fillStyle = teamOf(state, p.team).trim;
+        ctx.fillText(label, p.x, p.y - 39);
+      }
+    }
     if (screen === SCREEN_PLAY && uiInfo.charge > 0) {
       const cp = state.players[state.controlled];
       if (cp) {
@@ -1378,7 +1374,7 @@ export function createRenderer(canvas) {
     }
 
     if (screen === SCREEN_SELECT) {
-      drawSelect(state, uiInfo.select);
+      drawSelect(state, uiInfo.select, uiInfo.career);
       return;
     }
 
@@ -1389,26 +1385,27 @@ export function createRenderer(canvas) {
       drawTicker(state);
     }
 
-    // Set-piece banner.
     if (state.phase === 'setpiece' && state.setpiece && screen === SCREEN_PLAY) {
       const sp = state.setpiece;
       const team = teamOf(state, sp.team);
-      ctx.fillStyle = 'rgba(8, 20, 13, 0.35)';
+      ctx.fillStyle = 'rgba(8, 20, 13, 0.16)';
       ctx.fillRect(0, 0, FIELD.width, FIELD.height);
+      ctx.fillStyle = 'rgba(8, 20, 13, 0.86)';
+      roundRect(230, 584, 820, 66, 14); ctx.fill();
+      ctx.strokeStyle = team.colour; ctx.lineWidth = 2; ctx.stroke();
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
       ctx.fillStyle = PALETTE.banner;
-      ctx.font = `bold 64px ${FONT}`;
-      ctx.fillText(sp.label, FIELD.width / 2, FIELD.height / 2 - 40);
+      ctx.font = `bold 34px ${FONT}`;
+      ctx.fillText(sp.label, FIELD.width / 2, 606);
       ctx.fillStyle = team.colour;
-      ctx.font = `bold 26px ${FONT}`;
+      ctx.font = `bold 19px ${FONT}`;
       const offender = sp.foulBy >= 0 ? state.players[sp.foulBy] : null;
       ctx.fillText(offender
         ? `${team.name} — ${state.players[sp.taker]?.name || ''} to take it · ${offender.name} foul${sp.card ? ` · ${sp.card.toUpperCase()} CARD` : ''}`
-        : `${team.name} — ${state.players[sp.taker] ? state.players[sp.taker].name : ''} to take it · aim with WASD, X to pass, Space to shoot`, FIELD.width / 2, FIELD.height / 2 + 14);
+        : `${team.name} — ${state.players[sp.taker] ? state.players[sp.taker].name : ''} to take it · aim with WASD, X to pass, Space to shoot`, FIELD.width / 2, 634);
     }
 
-    // Replay label.
     if (state.phase === 'replay' && screen === SCREEN_PLAY) {
       ctx.fillStyle = PALETTE.panel;
       roundRect(FIELD.width / 2 - 75, 118, 150, 34, 8);
@@ -1428,7 +1425,6 @@ export function createRenderer(canvas) {
     if (state.phase === 'goal' && screen === SCREEN_PLAY) {
       const scorerTeam = teamOf(state, state.scorer || 'home');
       const scorerPlayer = state.players[state.scorerPlayer];
-      // GOAL! banner slides in, holds, wipes out.
       const progress = 1 - state.goalTimer / CELEBRATION_SECONDS;
       const enter = Math.min(1, progress / 0.1);
       const exit = Math.min(1, (1 - progress) / 0.1);
@@ -1436,7 +1432,6 @@ export function createRenderer(canvas) {
       const slideX = (1 - enter) * -520;
       ctx.fillStyle = 'rgba(8, 20, 13, 0.28)';
       ctx.fillRect(0, 0, FIELD.width, FIELD.height);
-      // Deterministic confetti + light rays.
       const confetti = ['#ffd166', '#ff6b35', '#37b6a8', '#f4f6f8', scorerTeam.colour];
       for (let i = 0; i < 150; i += 1) {
         const h1 = Math.sin(i * 127.1) * 43758.5453;
@@ -1468,46 +1463,42 @@ export function createRenderer(canvas) {
       band.addColorStop(1, 'rgba(8,20,13,0)');
       ctx.globalAlpha = alpha;
       ctx.fillStyle = band;
-      ctx.fillRect(0, FIELD.height / 2 - 88, FIELD.width, 176);
+      ctx.fillRect(0, FIELD.height / 2 - 72, FIELD.width, 144);
       ctx.fillStyle = scorerTeam.colour;
-      ctx.fillRect(FIELD.width / 2 - 260, FIELD.height / 2 - 88, 520, 5);
-      ctx.fillRect(FIELD.width / 2 - 260, FIELD.height / 2 + 83, 520, 5);
+      ctx.fillRect(FIELD.width / 2 - 260, FIELD.height / 2 - 72, 520, 5);
+      ctx.fillRect(FIELD.width / 2 - 260, FIELD.height / 2 + 67, 520, 5);
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
       ctx.shadowColor = 'rgba(0,0,0,0.65)';
       ctx.shadowBlur = 12;
       ctx.shadowOffsetY = 5;
       ctx.fillStyle = PALETTE.banner;
-      ctx.font = `bold ${Math.round(84 * (0.82 + enter * 0.18))}px ${FONT}`;
-      ctx.fillText('GOAL!', FIELD.width / 2 + slideX, FIELD.height / 2 - 30);
+      ctx.font = `bold ${Math.round(76 * (0.82 + enter * 0.18))}px ${FONT}`;
+      ctx.fillText('GOAL!', FIELD.width / 2 + slideX, FIELD.height / 2 - 24);
       ctx.fillStyle = scorerTeam.colour;
-      ctx.font = `bold 30px ${FONT}`;
-      ctx.fillText(`${scorerPlayer ? `${scorerPlayer.name} · ` : ''}${scorerTeam.name}  ${state.score.home} – ${state.score.away}`, FIELD.width / 2 + slideX, FIELD.height / 2 + 36);
+      ctx.font = `bold 28px ${FONT}`;
+      ctx.fillText(`${scorerPlayer ? `${scorerPlayer.name} · ` : ''}${scorerTeam.name}  ${state.score.home} – ${state.score.away}`, FIELD.width / 2 + slideX, FIELD.height / 2 + 34);
       ctx.shadowBlur = 0;
       ctx.shadowOffsetY = 0;
       ctx.globalAlpha = 1;
     }
 
     if (screen === SCREEN_PAUSED) {
-      centrePanel('PAUSED', ['WASD / arrows — move', 'Space — shoot · X — pass · V — through ball', 'Q — switch player · C — tackle · Shift — sprint', 'Press P or Enter to resume'], null);
+      centrePanel('PAUSED', ['WASD / arrows — move', 'Space — shoot · X — pass · V — through ball', 'Q — switch player · C — tackle · B — substitute', 'Press P or Enter to resume'], null);
     } else if (screen === SCREEN_OVER) {
-      drawFullTime(state, best, uiInfo.cupResult);
+      drawFullTime(state, best, uiInfo.cupResult, uiInfo.career, uiInfo.newBadges);
     } else if (screen === SCREEN_PLAY) {
-      // The hint line steps aside while the ticker is up — the two share the
-      // foot of the screen and must never print over each other.
       const tickAge = state.commentary && state.commentary.text ? state.time - state.commentary.born : Infinity;
       if (tickAge < 0 || tickAge > COMMENTARY.hold) {
         ctx.fillStyle = 'rgba(244,246,248,0.55)';
         ctx.font = `13px ${FONT}`;
         ctx.textAlign = 'left';
         ctx.textBaseline = 'alphabetic';
-        ctx.fillText(`You are ${teamOf(state, 'home').name} — the ringed player. V through ball · Q switch · C tackle · Space shoot.`, 16, FIELD.height - 12);
+        ctx.fillText(`You are ${teamOf(state, 'home').name} — the ringed player. V through · Q switch · C tackle · B sub · Space shoot.`, 16, FIELD.height - 12);
       }
     }
 
-    // Milestone toasts, last, after the HUD — never on the title screen,
-    // where attract-mode goals would announce to nobody.
-    if (screen !== SCREEN_TITLE) drawToasts(state);
+    if (screen !== SCREEN_TITLE) { drawSubBoard(state); drawToasts(state); }
   }
 
   return {

@@ -1,14 +1,15 @@
 // Boot/loop: fixed 1/60 steps; title is attract mode.
 // ?seed=N fixes match; ?shot=menu|play|goal|end stages a scene, sets __shotReady.
-import { BEST_KEY, CUP_KEY, CUP_ROUNDS, DIFFICULTY, FEEL, FORMATIONS, STEP, TACTICS, TEAMS, TIMES, WEATHERS, nextCupRound } from './config.js';
+import { BADGES, BEST_KEY, CAREER_KEY, CUP_KEY, CUP_ROUNDS, DIFFICULTY, FEEL, FORMATIONS, STEP, TACTICS, TEAMS, TIMES, WEATHERS, applyCareerResult, nextCupRound, normalizeCareer } from './config.js';
 import { createRandom } from './random.js';
 import { createWorld, EVENT_FOUL, EVENT_GOAL, EVENT_KICK, EVENT_OVER, EVENT_SAVE, EVENT_WHISTLE } from './world.js';
-import { ACTION_CONFIRM, ACTION_MUTE, ACTION_PASS, ACTION_PAUSE, ACTION_SHOOT, ACTION_SWITCH, ACTION_TACKLE, ACTION_THROUGH, createInput } from './input.js';
+import { ACTION_CONFIRM, ACTION_MUTE, ACTION_PASS, ACTION_PAUSE, ACTION_SHOOT, ACTION_SUB, ACTION_SWITCH, ACTION_TACKLE, ACTION_THROUGH, createInput } from './input.js';
 import { createAudio } from './audio.js';
 import { createRenderer, SCREEN_OVER, SCREEN_PAUSED, SCREEN_PLAY, SCREEN_SELECT, SCREEN_TITLE } from './render.js';
 import { stageShot } from './shots.js';
 
 const MAX_FRAME = 0.25; // longer stalls (hidden tab) are dropped
+const SELECT_FIELDS = ['team', 'formation', 'tactic', 'time', 'rain'];
 const params = new URLSearchParams(window.location.search);
 const shot = params.get('shot');
 const seedParam = Number.parseInt(params.get('seed') ?? '', 10);
@@ -19,41 +20,32 @@ let difficulty = 'normal';
 let world = createWorld(createRandom(seed), { difficulty });
 const renderer = createRenderer(canvas);
 const audio = createAudio();
-function readBest() {
-  try {
-    return window.localStorage.getItem(BEST_KEY) ?? '';
-  } catch {
-    return '';
-  }
+function readStored(key) {
+  try { return window.localStorage.getItem(key) ?? ''; } catch { return ''; }
 }
-function saveBest(value) {
-  try {
-    window.localStorage.setItem(BEST_KEY, value);
-  } catch {
-    // Storage off: lasts this visit only.
-  }
+function saveStored(key, value) {
+  try { window.localStorage.setItem(key, value); } catch { /* lasts this visit only */ }
 }
+const readBest = () => readStored(BEST_KEY);
+const saveBest = (value) => saveStored(BEST_KEY, value);
 function readCup() {
-  try {
-    const round = Number.parseInt(window.localStorage.getItem(CUP_KEY) ?? '', 10);
-    return Number.isInteger(round) ? Math.max(0, Math.min(CUP_ROUNDS.length - 1, round)) : 0;
-  } catch {
-    return 0;
-  }
+  const round = Number.parseInt(readStored(CUP_KEY), 10);
+  return Number.isInteger(round) ? Math.max(0, Math.min(CUP_ROUNDS.length - 1, round)) : 0;
 }
-function saveCup(round) {
-  try {
-    window.localStorage.setItem(CUP_KEY, String(round));
-  } catch {
-    // Storage off: cup lasts this visit only.
-  }
+const saveCup = (round) => saveStored(CUP_KEY, String(round));
+function readCareer() {
+  try { return normalizeCareer(JSON.parse(readStored(CAREER_KEY) || 'null')); }
+  catch { return normalizeCareer(null); }
 }
+const saveCareer = (career) => saveStored(CAREER_KEY, JSON.stringify(career));
 
 function runShot(name) {
   const scene = stageShot(name, world);
   let painted = 0;
   function paint() {
-    renderer.draw(world.state, scene.screen, scene.best, { select: scene.select, cupResult: scene.cupResult });
+    renderer.draw(world.state, scene.screen, scene.best, {
+      select: scene.select, cupResult: scene.cupResult, career: scene.career, newBadges: scene.newBadges,
+    });
     painted += 1;
     if (painted < 2) requestAnimationFrame(paint);
     else window.__shotReady = true;
@@ -65,24 +57,32 @@ function runGame() {
   const input = createInput(canvas, (x, y) => renderer.toLogical(x, y));
   let screen = SCREEN_TITLE;
   let best = readBest();
+  let career = readCareer();
+  let newBadges = [];
   let accumulator = 0;
   let last = performance.now();
-  // The team-select screen's picks: team, formation, tactic, venue, cup stage.
   const selection = { team: 0, formation: 0, tactic: 1, time: 1, rain: 0, row: 0, cupRound: readCup() };
   let cupResult = null;
   world.setSelection(selection);
-  // Hit-stop on hard kicks/goals.
   let hitStop = 0;
 
-  // Screen readers (and anyone watching the page's text) hear the screen changes and goals.
   function announce(message) {
     status.textContent = message;
+  }
+  function openSelect() {
+    screen = SCREEN_SELECT;
+    world.setSelection(selection);
+    announce(`Sunset Cup ${CUP_ROUNDS[selection.cupRound].label}. Pick your team, formation and tactics, then kick off.`);
+    input.takeClick();
+    input.takeMenu();
   }
 
   function startGame() {
     audio.unlock();
     audio.click();
+    audio.whistle(false);
     cupResult = null;
+    newBadges = [];
     world.setSelection(selection);
     world.reset();
     accumulator = 0;
@@ -101,6 +101,22 @@ function runGame() {
       if (!best) saveBest(line);
       best = readBest();
     }
+    let runHome = 0; let runAway = 0; let trailed = false;
+    for (const goal of world.state.scorers) {
+      if (goal.team === 'home') runHome += 1; else runAway += 1;
+      if (runHome < runAway) trailed = true;
+    }
+    const applied = applyCareerResult(career, {
+      score: s,
+      champion: Boolean(cupResult.champion),
+      hatTrick: world.state.players.some((p) => p.team === 'home' && p.stats.goals >= 3),
+      comeback: trailed,
+      fouls: world.state.stats.fouls.home,
+      cards: world.state.stats.cards.home,
+    });
+    career = applied.career;
+    newBadges = applied.newBadges;
+    saveCareer(career);
     const cupLine = cupResult.champion
       ? 'Sunset Cup champions!'
       : cupResult.outcome === 'advanced'
@@ -108,7 +124,10 @@ function runGame() {
         : cupResult.outcome === 'draw'
           ? `The ${world.state.cup.label} will be replayed.`
           : 'Cup run over.';
-    announce(`Full time. ${world.state.homeTeam.name} ${s.home}, ${world.state.awayTeam.name} ${s.away}. ${cupLine}`);
+    const badgeLine = newBadges.length
+      ? ` New badge${newBadges.length > 1 ? 's' : ''}: ${newBadges.map((id) => BADGES.find((b) => b.id === id)?.label).join(', ')}.`
+      : '';
+    announce(`Full time. ${world.state.homeTeam.name} ${s.home}, ${world.state.awayTeam.name} ${s.away}. ${cupLine}${badgeLine}`);
   }
 
   function handleEvents(events) {
@@ -117,9 +136,10 @@ function runGame() {
       hitStop = Math.max(hitStop, FEEL.hitStopKick);
       renderer.shake(FEEL.shakeShot);
     }
-    if (events & EVENT_SAVE) audio.bounce();
+    if (events & EVENT_SAVE) audio.save();
     if (events & EVENT_FOUL) {
       audio.foul();
+      if (world.state.setpiece?.card) audio.card(world.state.setpiece.card === 'red');
       announce(world.state.commentary.text);
     }
     if (events & EVENT_GOAL) {
@@ -139,16 +159,13 @@ function runGame() {
     const frameDt = Math.min((now - last) / 1000, MAX_FRAME);
     last = now;
     if (hitStop > 0) {
-      // Frozen: the frame still draws, the world does not advance.
       hitStop -= frameDt;
       accumulator = 0;
-      renderer.draw(world.state, screen, best, { charge: input.charge(), difficulty, select: selection, cupResult });
+      renderer.draw(world.state, screen, best, { charge: input.charge(), difficulty, select: selection, cupResult, career, newBadges });
       return;
     }
     accumulator += frameDt;
-    // One-shot actions are consumed here, once per frame, before the world steps.
     let actions = input.takeActions();
-    // Difficulty keys work on title only.
     if (screen === SCREEN_TITLE) {
       const diff = input.takeDifficulty();
       if (diff && diff !== difficulty) {
@@ -164,26 +181,18 @@ function runGame() {
     }
     if (screen === SCREEN_TITLE) {
       if (actions & ACTION_CONFIRM) {
-        screen = SCREEN_SELECT;
-        world.setSelection(selection);
-        announce(`Sunset Cup ${CUP_ROUNDS[selection.cupRound].label}. Pick your team, formation and tactics, then kick off.`);
+        openSelect();
         actions &= ~(ACTION_SHOOT | ACTION_PASS | ACTION_THROUGH | ACTION_SWITCH);
-        // The click that opened this screen must not also pick a card on it.
-        input.takeClick();
-        input.takeMenu();
       }
     } else if (screen === SCREEN_SELECT) {
       // Clicks hit-test the cards first; a click never also confirms a row.
       const click = input.takeClick();
       if (click) {
         const hit = renderer.hitSelect(click.x, click.y);
-        if (hit) {
-          if (hit.kind === 'kickoff') startGame();
-          else if (hit.kind === 'team') { selection.team = hit.index; selection.row = 0; }
-          else if (hit.kind === 'formation') { selection.formation = hit.index; selection.row = 1; }
-          else if (hit.kind === 'tactic') { selection.tactic = hit.index; selection.row = 2; }
-          else if (hit.kind === 'time') { selection.time = hit.index; selection.row = 3; }
-          else if (hit.kind === 'rain') { selection.rain = hit.index; selection.row = 4; }
+        if (hit?.kind === 'kickoff') startGame();
+        else if (hit) {
+          selection[hit.kind] = hit.index;
+          selection.row = SELECT_FIELDS.indexOf(hit.kind);
         }
         actions &= ~(ACTION_CONFIRM | ACTION_SHOOT | ACTION_PASS | ACTION_THROUGH | ACTION_SWITCH);
       }
@@ -193,12 +202,10 @@ function runGame() {
         if (key === 'up') selection.row = (selection.row + 5) % 6;
         else if (key === 'down') selection.row = (selection.row + 1) % 6;
         else if (key === 'left' || key === 'right') {
-          // Rows: 0 team, 1 formation, 2 tactic, 3 time of day, 4 weather.
           if (selection.row < 5) {
             const dir = key === 'left' ? -1 : 1;
-            const fields = ['team', 'formation', 'tactic', 'time', 'rain'];
             const counts = [TEAMS.length, FORMATIONS.length, TACTICS.length, TIMES.length, WEATHERS.length];
-            const field = fields[selection.row];
+            const field = SELECT_FIELDS[selection.row];
             const n = counts[selection.row];
             selection[field] = (selection[field] + dir + n) % n;
           }
@@ -215,12 +222,8 @@ function runGame() {
       if (screen === SCREEN_SELECT) world.setSelection(selection);
     } else if (screen === SCREEN_OVER) {
       if (actions & ACTION_CONFIRM) {
-        screen = SCREEN_SELECT;
-        world.setSelection(selection);
-        announce(`Sunset Cup ${CUP_ROUNDS[selection.cupRound].label}. Pick your team, formation and tactics, then kick off.`);
+        openSelect();
         actions &= ~(ACTION_SHOOT | ACTION_PASS | ACTION_THROUGH | ACTION_SWITCH);
-        input.takeClick();
-        input.takeMenu();
       }
     } else if (screen === SCREEN_PLAY) {
       // Any confirm/shoot/pass skips the replay.
@@ -231,6 +234,10 @@ function runGame() {
       if (actions & ACTION_SWITCH) {
         if (world.switchControlled()) announce(`Now controlling ${world.state.players[world.state.controlled].name}.`);
         actions &= ~ACTION_SWITCH;
+      }
+      if ((actions & ACTION_SUB) && ['play', 'setpiece'].includes(world.state.phase)) {
+        announce(world.makeSubstitution('home') ? world.state.commentary.text : 'No substitutes left.');
+        actions &= ~ACTION_SUB;
       }
       if (actions & ACTION_PAUSE) {
         screen = SCREEN_PAUSED;
@@ -275,7 +282,7 @@ function runGame() {
     const view = st.phase === 'replay' && st.replayFrame
       ? { ...st, players: st.replayFrame.players, referee: st.replayFrame.referee, ball: st.replayFrame.ball, score: st.replayFrame.score, shots: st.replayFrame.shots, clock: st.replayFrame.clock, trail: [] }
       : st;
-    renderer.draw(view, screen, best, { charge: input.charge(), difficulty, select: selection, cupResult });
+    renderer.draw(view, screen, best, { charge: input.charge(), difficulty, select: selection, cupResult, career, newBadges });
   }
 
   // Leaving the tab pauses a running game rather than letting the clock run unseen.

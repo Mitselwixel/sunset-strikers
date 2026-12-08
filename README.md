@@ -12,7 +12,11 @@ Game" bounty.
 **Win the Sunset Cup.** Every match is a cup tie: quarter-final, semi-final,
 then the final. Win to advance, draw to replay the tie, lose and the run ends.
 The cup stage is saved between visits, each round brings a different named
-opponent, and lifting the trophy starts a fresh cup. Matches last two minutes
+opponent, and lifting the trophy starts a fresh cup. A persistent **career
+cabinet** also tracks matches, wins, goals, cups and clean sheets across
+visits, with six unlockable badges — First Win, Clean Sheet, Hat-Trick,
+Comeback, Fair Play and Cup Champion — shown before kick-off and at full time.
+Matches last two minutes
 under a sunset sky (or day / night, clear / rain — your pick), in a floodlit
 broadcast stadium with tiered crowds and LED hoardings. Procedurally animated
 footballers sprint, lean, tackle and celebrate in striped or sashed kits, with
@@ -28,12 +32,18 @@ plays. Three difficulties (Amateur / Pro / Legend, keys 1/2/3) move only the
 opposition — reaction time, pressing, finishing, keeper prediction.
 
 On the pitch: charge shots and bend them, slip through balls into space,
-switch player, tackle, sprint on a stamina meter, and take real restarts —
+switch player, tackle, sprint on a stamina meter, and use a two-player bench
+(B brings on fresh legs for your tiredest outfielder, with a fourth-official
+board; the opposition substitutes too). Take real restarts —
 throw-ins, corners and goal kicks with an aim arrow. A referee shadows play:
 rough lunges are whistled as fouls, with defensive walls at free kicks,
 penalties from the spot, yellow/red cards and sendings-off. Goals bring confetti, a
-named-scorer banner, crowd eruption and a render-only replay. The live HUD
-tracks shots, expected goals (xG), fouls, possession, momentum and stamina, with a
+named-scorer banner, crowd eruption and a render-only replay. A subtle
+broadcast camera follows the ball, carrier nameplates identify the danger man,
+and a synthesised crowd bed runs under whistles, card stings and save reactions.
+The live HUD
+tracks shots, expected goals (xG), fouls, possession, momentum, win probability
+and stamina, with a
 commentary ticker calling the big moments by player name. Full time opens the
 **Match Centre**: named scorers with their xG, man of the match, a momentum
 graph, stat bars (shots, on target, xG, possession, pass accuracy, passes,
@@ -59,6 +69,7 @@ code.
 | X | Pass to the most open teammate |
 | V | Through ball — lead a runner into space |
 | Q | Switch controlled player |
+| B | Substitute — fresh legs for the tiredest outfielder (two per match) |
 | C | Tackle |
 | Click | Shoot towards the pointer |
 | Shift | Sprint (drains stamina) |

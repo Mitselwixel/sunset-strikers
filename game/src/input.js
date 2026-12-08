@@ -8,6 +8,7 @@ export const ACTION_MUTE = 16;
 export const ACTION_TACKLE = 32;
 export const ACTION_THROUGH = 64;
 export const ACTION_SWITCH = 128;
+export const ACTION_SUB = 256;
 
 import { SHOT } from './config.js';
 
@@ -72,6 +73,7 @@ export function createInput(canvas, toLogical) {
     else if (e.code === 'KeyV') { actions |= ACTION_THROUGH; }
     else if (e.code === 'KeyQ') { actions |= ACTION_SWITCH; }
     else if (e.code === 'KeyC') { actions |= ACTION_TACKLE; }
+    else if (e.code === 'KeyB') { actions |= ACTION_SUB; }
     else if (e.code === 'Enter') { actions |= ACTION_CONFIRM; }
     else if (e.code === 'KeyP' || e.code === 'Escape') { actions |= ACTION_PAUSE; }
     else if (e.code === 'KeyM') { actions |= ACTION_MUTE; }
@@ -96,7 +98,6 @@ export function createInput(canvas, toLogical) {
   });
 
   return {
-    /** Steering direction for this frame, from the held movement keys. */
     direction() {
       let x = 0; let y = 0;
       for (const code of held) {
@@ -105,32 +106,14 @@ export function createInput(canvas, toLogical) {
       }
       return { x, y };
     },
-    sprint() { return held.has('ShiftLeft') || held.has('ShiftRight'); },
-    pointer() { return pointer; },
-    /** Live charge 0..1 while the shoot key is held (for the power bar). */
-    charge() { return chargePower(); },
-    /** Power of the last released shot, 0..1 (read with the shoot action). */
-    shootCharge() { return shootCharge; },
-    /** Difficulty picked with 1/2/3, once — null when nothing was picked. */
-    takeDifficulty() {
-      const d = difficultyPick;
-      difficultyPick = null; digitPick = null;
-      return d;
-    },
-    /** Team quick-pick 1..4 on the select screen, once — null when none. */
-    takeDigit() {
-      const d = digitPick;
-      digitPick = null; difficultyPick = null;
-      return d;
-    },
-    /** Queued arrow-key edges for the team-select screen, once. */
+    sprint: () => held.has('ShiftLeft') || held.has('ShiftRight'),
+    pointer: () => pointer,
+    charge: chargePower,
+    shootCharge: () => shootCharge,
+    takeDifficulty() { const d = difficultyPick; difficultyPick = null; digitPick = null; return d; },
+    takeDigit() { const d = digitPick; digitPick = null; difficultyPick = null; return d; },
     takeMenu() { const m = menuKeys; menuKeys = []; return m; },
-    /** Last click position, once — null when nothing was clicked. */
     takeClick() { const c = clickPos; clickPos = null; return c; },
-    takeActions() {
-      const taken = actions;
-      actions = 0;
-      return taken;
-    },
+    takeActions() { const taken = actions; actions = 0; return taken; },
   };
 }
