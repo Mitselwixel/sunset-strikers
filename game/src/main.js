@@ -5,7 +5,7 @@
 //
 // ?seed=N fixes the match. ?shot=menu|play|goal|end (with &seed=N) stages that scene
 // instead of running the loop, paints it twice and sets window.__shotReady for a screenshot.
-import { BEST_KEY, DIFFICULTY, FEEL, FORMATIONS, STEP, TACTICS, TEAMS } from './config.js';
+import { BEST_KEY, DIFFICULTY, FEEL, FORMATIONS, STEP, TACTICS, TEAMS, TIMES, WEATHERS } from './config.js';
 import { createRandom } from './random.js';
 import { createWorld, EVENT_GOAL, EVENT_KICK, EVENT_OVER, EVENT_SAVE, EVENT_WHISTLE } from './world.js';
 import { ACTION_CONFIRM, ACTION_MUTE, ACTION_PASS, ACTION_PAUSE, ACTION_SHOOT, ACTION_TACKLE, createInput } from './input.js';
@@ -63,7 +63,7 @@ function runGame() {
   let accumulator = 0;
   let last = performance.now();
   // The team-select screen's picks: team, formation, tactic, active row.
-  const selection = { team: 0, formation: 0, tactic: 1, row: 0 };
+  const selection = { team: 0, formation: 0, tactic: 1, time: 1, rain: 0, row: 0 };
   // Hit-stop (game-dna): the world freezes briefly on a hard kick and longer
   // on a goal, so the impact lands before play resumes.
   let hitStop = 0;
@@ -161,19 +161,22 @@ function runGame() {
           else if (hit.kind === 'team') { selection.team = hit.index; selection.row = 0; }
           else if (hit.kind === 'formation') { selection.formation = hit.index; selection.row = 1; }
           else if (hit.kind === 'tactic') { selection.tactic = hit.index; selection.row = 2; }
+          else if (hit.kind === 'time') { selection.time = hit.index; selection.row = 3; }
+          else if (hit.kind === 'rain') { selection.rain = hit.index; selection.row = 4; }
         }
         actions &= ~(ACTION_CONFIRM | ACTION_SHOOT | ACTION_PASS);
       }
       const digit = input.takeDigit();
       if (digit && digit >= 1 && digit <= 4) { selection.team = digit - 1; selection.row = 0; }
       for (const key of input.takeMenu()) {
-        if (key === 'up') selection.row = (selection.row + 3) % 4;
-        else if (key === 'down') selection.row = (selection.row + 1) % 4;
+        if (key === 'up') selection.row = (selection.row + 5) % 6;
+        else if (key === 'down') selection.row = (selection.row + 1) % 6;
         else if (key === 'left' || key === 'right') {
-          if (selection.row < 3) {
+          // Rows: 0 team, 1 formation, 2 tactic, 3 time of day, 4 weather.
+          if (selection.row < 5) {
             const dir = key === 'left' ? -1 : 1;
-            const fields = ['team', 'formation', 'tactic'];
-            const counts = [TEAMS.length, FORMATIONS.length, TACTICS.length];
+            const fields = ['team', 'formation', 'tactic', 'time', 'rain'];
+            const counts = [TEAMS.length, FORMATIONS.length, TACTICS.length, TIMES.length, WEATHERS.length];
             const field = fields[selection.row];
             const n = counts[selection.row];
             selection[field] = (selection[field] + dir + n) % n;
@@ -184,7 +187,7 @@ function runGame() {
         screen = SCREEN_TITLE;
         announce('Sunset Strikers. Press 1, 2 or 3 for difficulty, Enter or click to pick your team.');
       } else if (actions & ACTION_CONFIRM) {
-        if (selection.row === 3) startGame();
+        if (selection.row === 5) startGame();
         else selection.row += 1;
         actions &= ~(ACTION_SHOOT | ACTION_PASS);
       }
@@ -197,6 +200,13 @@ function runGame() {
         input.takeMenu();
       }
     } else if (screen === SCREEN_PLAY) {
+      // A goal replay is render-only: any confirm/shoot/pass skips it and the
+      // conceding team kicks off. The click that skips is consumed here, so it
+      // never also fires a shot.
+      if (world.state.phase === 'replay' && (actions & (ACTION_CONFIRM | ACTION_SHOOT | ACTION_PASS))) {
+        world.skipReplay();
+        actions &= ~(ACTION_CONFIRM | ACTION_SHOOT | ACTION_PASS);
+      }
       if (actions & ACTION_PAUSE) {
         screen = SCREEN_PAUSED;
         announce('Paused.');
@@ -234,7 +244,13 @@ function runGame() {
     } else {
       accumulator = 0;
     }
-    renderer.draw(world.state, screen, best, { charge: input.charge(), difficulty, select: selection });
+    // During a goal replay the renderer paints the position-buffer frame, not
+    // the live (frozen) world — render-only, the world does not change.
+    const st = world.state;
+    const view = st.phase === 'replay' && st.replayFrame
+      ? { ...st, players: st.replayFrame.players, ball: st.replayFrame.ball, score: st.replayFrame.score, shots: st.replayFrame.shots, clock: st.replayFrame.clock, trail: [] }
+      : st;
+    renderer.draw(view, screen, best, { charge: input.charge(), difficulty, select: selection });
   }
 
   // Leaving the tab pauses a running game rather than letting the clock run unseen.

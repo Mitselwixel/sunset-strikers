@@ -34,6 +34,10 @@ function simulate(world, until, limitSeconds, clocked) {
 export function stageShot(name, world) {
   world.reset();
   if (name === 'play') {
+    // Night + rain for this frame: the venue picker is the round-2 feature,
+    // and this is the shot that shows it off — floodlights up, rain streaks,
+    // the pitch darker. The other shots keep the default sunset.
+    world.setSelection({ team: 0, formation: 0, tactic: 1, time: 2, rain: 1 });
     // Stage an attacking frame: play on until the ball is in the final third,
     // so the shot shows a chance being made, not a midfield scrum.
     const attacking = () => world.state.phase === 'play'

@@ -4,7 +4,7 @@
 // can react (sound, banner) without the world knowing about screens or sound.
 // Nothing here allocates after createWorld returns.
 
-import { BALL, BARK, CELEBRATION_SECONDS, COMMENTARY, DIFFICULTY, FIELD, FORMATION, FORMATIONS, GOAL, MATCH_SECONDS, PITCH, PLAYER, SHOT, STEP, TACKLE, TACTICS, TEAM, TEAMS, TOAST, TRAIL } from './config.js';
+import { BALL, BARK, CELEBRATION_SECONDS, COMMENTARY, DIFFICULTY, FIELD, FORMATION, FORMATIONS, GOAL, MATCH_SECONDS, PITCH, PLAYER, SETPIECE, SHOT, STAMINA, STEP, TACKLE, TACTICS, TEAM, TEAMS, TIMES, TOAST, TRAIL, WEATHERS } from './config.js';
 import { createRandom } from './random.js';
 
 export const EVENT_GOAL = 1;
@@ -55,9 +55,28 @@ export function createWorld(random, options) {
     skill: { home: homeTeam.skill, away: DIFFICULTY[difficulty] || DIFFICULTY.normal },
     score: { home: 0, away: 0 },
     clock: MATCH_SECONDS,
-    phase: 'play', // play | goal | over
+    phase: 'play', // play | goal | setpiece | replay | over
     goalTimer: 0,
     scorer: null, // 'home' | 'away' | null
+    /** The team that last touched the ball ('home' | 'away' | null): decides
+     * who a throw-in, corner or goal kick goes to. */
+    lastTouch: null,
+    /** The venue: time of day ('day' | 'sunset' | 'night') and rain. */
+    venue: { time: 'sunset', rain: false },
+    /** A restart in progress: { kind, team, taker, aim, timer, label } or null. */
+    setpiece: null,
+    /** The set piece stepBall just found, consumed by step(). */
+    pendingSet: null,
+    /** Set-piece grace: the taker index ignored by the trap/deflect check
+     * right after a restart kick, and how long that lasts. */
+    graceTaker: -1, graceTimer: 0,
+    /** Position-buffer replay: the last 5 s of frames (players + ball +
+     * score + shots), played back after a goal, render-only. */
+    replayBuf: [],
+    /** The frame the replay is showing, or null outside the replay phase. */
+    replayFrame: null,
+    replayIdx: 0,
+    replayTimer: 0,
     controlled: 3, // index into players[] of the human-controlled Ember player
     kickoffTeam: 'home',
     particles: [],
@@ -108,6 +127,9 @@ export function createWorld(random, options) {
         kickCooldown: 0, decideIn: random() * 0.15, hasBall: false,
         tackleCd: 0, tackleIn: 0, lungeX: 1, lungeY: 0, stumble: 0, wantTackle: false,
         homeX: 0, homeY: 0,
+        /** Stamina (game-dna stamina-rest, adapted): 0..100, drained by
+         * sprinting and lunging, refilled by not sprinting. */
+        stamina: STAMINA.max,
       });
     }
   }
@@ -134,6 +156,7 @@ export function createWorld(random, options) {
     kicker.x = b.x - (kickoffTeam === 'home' ? 24 : -24);
     kicker.y = b.y;
     kicker.hasBall = true;
+    state.lastTouch = kickoffTeam;
   }
 
   function reset() {
@@ -141,6 +164,10 @@ export function createWorld(random, options) {
     state.clock = MATCH_SECONDS;
     state.phase = 'play';
     state.goalTimer = 0; state.scorer = null;
+    state.lastTouch = null;
+    state.setpiece = null; state.pendingSet = null;
+    state.graceTaker = -1; state.graceTimer = 0;
+    state.replayBuf.length = 0; state.replayFrame = null; state.replayIdx = 0; state.replayTimer = 0;
     state.kickoffTeam = 'home';
     state.particles.length = 0;
     state.trail.length = 0;
@@ -149,6 +176,9 @@ export function createWorld(random, options) {
     state.barkCd = 0;
     state.wasBehind.home = false; state.wasBehind.away = false;
     state.time = 0;
+    // A fresh match starts every player on full stamina (the venue survives
+    // a reset: the picked time of day and weather carry into the new match).
+    for (const p of state.players) p.stamina = STAMINA.max;
     state.shots.home = 0; state.shots.away = 0;
     state.stats.shotsOnTarget.home = 0; state.stats.shotsOnTarget.away = 0;
     state.stats.passes.home = 0; state.stats.passes.away = 0;
@@ -169,6 +199,136 @@ export function createWorld(random, options) {
    * call here, so a line can never change a result. */
   function pushCommentary(text) {
     state.commentary = { text, born: state.time };
+  }
+
+  /** Where a restart aims by default: a throw-in or goal kick goes to the
+   * team-mate nearest the upfield point, a corner goes into the penalty spot.
+   * The taker (or the AI) may rotate the aim from there. */
+  function defaultSetAim(kind, team, takerIdx) {
+    const gy = goalCentreY();
+    const gx = attackX(team);
+    const taker = state.players[takerIdx];
+    if (kind === 'corner') {
+      const px = gx + (team === 'home' ? -104 : 104);
+      return Math.atan2(gy - state.ball.y, px - state.ball.x);
+    }
+    if (kind === 'throw-in' || kind === 'goal-kick') {
+      // A throw-in and a goal kick are restarts, not free attacking passes:
+      // they go to the team-mate nearest the middle of the pitch, so the ball
+      // comes infield. Aiming at the most advanced mate manufactured a chance
+      // on every restart (18 goals in 10 matches); aiming at the nearest
+      // mate kept the ball on the touchline and chained 84 throw-ins a match.
+      const cx = PITCH.x + PITCH.width / 2;
+      let best = null; let bestD = Infinity;
+      for (let i = 0; i < state.players.length; i += 1) {
+        const p = state.players[i];
+        if (p.team !== team || i === takerIdx || p.role === 'GK') continue;
+        const d = dist(p.x, p.y, cx, gy);
+        if (d < bestD) { bestD = d; best = p; }
+      }
+      if (best) return Math.atan2(best.y - state.ball.y, best.x - state.ball.x);
+      return Math.atan2(gy - state.ball.y, gx - state.ball.x);
+    }
+    // Fallback: upfield, to the team-mate nearest the point three quarters
+    // up the pitch.
+    const tx = PITCH.x + PITCH.width * (team === 'home' ? 0.75 : 0.25);
+    let best = null; let bestD = Infinity;
+    for (let i = 0; i < state.players.length; i += 1) {
+      const p = state.players[i];
+      if (p.team !== team || i === takerIdx) continue;
+      const d = dist(p.x, p.y, tx, gy);
+      if (d < bestD) { bestD = d; best = p; }
+    }
+    if (best) return Math.atan2(best.y - state.ball.y, best.x - state.ball.x);
+    return Math.atan2(gy - state.ball.y, gx - state.ball.x);
+  }
+
+  /** Start a restart after the ball left the field: the taker teleports to
+   * the spot, takes the ball, and the match waits for the aim + the kick.
+   * The clock is stopped, like a goal celebration. */
+  function startSetpiece(spec) {
+    const { kind, team, x, y } = spec;
+    const taker = nearestPlayer(team, x, y, kind === 'goal-kick' ? false : true);
+    const takerIdx = state.players.indexOf(taker);
+    // Everyone else keeps their feet; only the taker moves to the spot.
+    for (const p of state.players) p.hasBall = false;
+    const b = state.ball;
+    // The ball goes on the spot; the taker stands behind it, opposite the
+    // aim, so the restart never bounces off the taker's own body. A restart
+    // pass flies at ~420 px/s and deflects off any player in its path
+    // (trapSpeed is 240), so a taker standing in front of the ball — the old
+    // throw-in placed him 22 px inside the line, dead in the pass's way —
+    // sent the ball straight back out and restarted forever.
+    const aim = defaultSetAim(kind, team, takerIdx);
+    b.x = x; b.y = y;
+    taker.x = x - Math.cos(aim) * 34;
+    taker.y = y - Math.sin(aim) * 34;
+    b.vx = 0; b.vy = 0; b.z = 0; b.vz = 0; b.spin = 0;
+    taker.hasBall = true;
+    taker.vx = 0; taker.vy = 0;
+    state.trail.length = 0;
+    state.passFlight = null; state.shotFlight = null;
+    state.phase = 'setpiece';
+    state.setpiece = {
+      kind, team, taker: takerIdx,
+      aim,
+      timer: SETPIECE.aimTime,
+      label: kind === 'throw-in' ? 'THROW-IN' : kind === 'corner' ? 'CORNER' : 'GOAL KICK',
+    };
+    if (team === 'home') state.controlled = takerIdx;
+    pushCommentary(`${state.setpiece.label} untuk ${teamInfo(state, team).name}!`);
+  }
+
+  /** Execute the restart the taker aimed at: a throw-in is a soft lifted
+   * pass, a corner or goal kick is a hard lifted kick. Then play resumes. */
+  function executeSetpiece() {
+    const sp = state.setpiece;
+    if (!sp) return 0;
+    const taker = state.players[sp.taker];
+    const dx = Math.cos(sp.aim); const dy = Math.sin(sp.aim);
+    let ev = 0;
+    if (sp.kind === 'throw-in') ev = kickBall(taker, dx, dy, PLAYER.passPower, 60, 0, 'pass');
+    else ev = kickBall(taker, dx, dy, PLAYER.shotPower * 0.8, SETPIECE.lift, 0, 'shot');
+    state.phase = 'play';
+    state.setpiece = null;
+    // Grace (0.3 s): the taker is ignored by the trap/deflect check right
+    // after the kick. The taker stood off the pitch behind the ball, and the
+    // pitch clamp pulls them back in on the first play step — without the
+    // grace they can land in the pass's path and deflect it back out.
+    state.graceTaker = sp.taker;
+    state.graceTimer = 0.3;
+    return ev;
+  }
+
+  /** The kickoff after a goal (or after its replay): the other team kicks off. */
+  function resumeAfterGoal() {
+    state.kickoffTeam = state.scorer === 'home' ? 'away' : 'home';
+    placeTeams(state.kickoffTeam);
+    state.phase = 'play';
+    state.scorer = null;
+    state.replayFrame = null;
+    selectControlled();
+    pushCommentary('Bola kembali bergulir.');
+  }
+
+  /** Skip the goal replay (any input): straight to the kickoff. */
+  function skipReplay() {
+    if (state.phase === 'replay') resumeAfterGoal();
+  }
+
+  /** Record one frame of the position-buffer replay: the last 5 s of play,
+   * players + ball + score + shots, oldest first. Render-only — the world
+   * never reads it back, so a replay can never change a result. */
+  function recordReplayFrame() {
+    const buf = state.replayBuf;
+    buf.push({
+      players: state.players.map((p) => ({ x: p.x, y: p.y, facing: p.facing, team: p.team, num: p.num, role: p.role, crouch: p.crouch || 0, stamina: p.stamina })),
+      ball: { x: state.ball.x, y: state.ball.y, z: state.ball.z, vx: state.ball.vx, vy: state.ball.vy },
+      score: { home: state.score.home, away: state.score.away },
+      shots: { home: state.shots.home, away: state.shots.away },
+      clock: state.clock,
+    });
+    if (buf.length > 300) buf.shift();
   }
 
   function goalCentreY() { return PITCH.y + PITCH.height / 2; }
@@ -274,6 +434,8 @@ export function createWorld(random, options) {
     p.hasBall = false;
     p.kickCooldown = 0.35;
     p.facing = Math.atan2(dirY, dirX);
+    // The kicker touched it last: a restart goes to the other side.
+    state.lastTouch = p.team;
     spawnPuff(b.x, b.y);
     // Squash-and-stretch (game-dna): a struck ball stretches along its flight.
     b.squash = -1;
@@ -291,6 +453,8 @@ export function createWorld(random, options) {
     p.lungeX = dirX / len; p.lungeY = dirY / len;
     p.tackleIn = TACKLE.lungeTime;
     p.tackleCd = TACKLE.cooldown;
+    // A lunge costs stamina (game-dna stamina-rest, adapted).
+    p.stamina = Math.max(0, p.stamina - STAMINA.lungeCost);
   }
 
   function checkSteal(p) {
@@ -512,6 +676,17 @@ export function createWorld(random, options) {
     p.facing = Math.atan2(p.vy, p.vx);
   }
 
+  /** Stamina (game-dna stamina-rest, adapted): sprinting drains, standing
+   * still refills fastest; tired legs are slower, exhausted legs cannot
+   * sprint. Returns the speed multiplier for this step. */
+  function staminaStep(p, dt, sprinting, moving) {
+    if (sprinting && moving) p.stamina = Math.max(0, p.stamina - STAMINA.sprintDrain * dt);
+    else p.stamina = Math.min(STAMINA.max, p.stamina + (moving ? STAMINA.regenMove : STAMINA.regenIdle) * dt);
+    if (p.stamina < STAMINA.exhaustedBelow) return STAMINA.exhaustedMul;
+    if (p.stamina < STAMINA.tiredBelow) return STAMINA.tiredMul;
+    return 1;
+  }
+
   function stepPlayer(p, dt, input) {
     const b = state.ball;
     if (p.kickCooldown > 0) p.kickCooldown -= dt;
@@ -546,7 +721,11 @@ export function createWorld(random, options) {
       // Dribbling slows a player down: a carrier can be caught from behind.
       const carry = p.hasBall ? 0.82 : 1;
       const stumbleSlow = p.stumble > 0 ? TACKLE.stumbleSlow : 1;
-      const speed = (input.sprint ? PLAYER.sprint : PLAYER.speed) * carry * stumbleSlow;
+      // Sprinting drains stamina; exhausted legs (below 10) cannot sprint.
+      const moving = mx !== 0 || my !== 0;
+      const sprinting = Boolean(input.sprint) && p.stamina >= STAMINA.exhaustedBelow;
+      const staminaMul = staminaStep(p, dt, sprinting, moving);
+      const speed = (sprinting ? PLAYER.sprint : PLAYER.speed) * carry * stumbleSlow * staminaMul;
       if (mx !== 0 || my !== 0) {
         const len = Math.hypot(mx, my);
         p.vx += clamp((mx / len) * speed - p.vx, -PLAYER.accel * dt, PLAYER.accel * dt);
@@ -599,11 +778,24 @@ export function createWorld(random, options) {
     const skill = state.skill[p.team];
     const chaseBoost = p.chase ? skill.press : 1;
     const stumbleSlow = p.stumble > 0 ? TACKLE.stumbleSlow : 1;
+    // Press-sprint (game-dna stamina-rest, adapted): a chaser close to the
+    // carrier and far from his own goal bursts at 1.08x — and pays for it.
+    // Symmetric for both sides, so the batch runner stays fair. (1.15x let
+    // chasers win the ball high up the pitch too often and pushed the normal
+    // rate past 3 goals/match.)
+    const myGoalX = p.team === 'home' ? PITCH.x : PITCH.x + PITCH.width;
+    const dBall = dist(p.x, p.y, b.x, b.y);
+    const pressSprint = p.role !== 'GK' && p.chase && dBall < 120 && Math.abs(p.x - myGoalX) > 150;
+    const moving = Math.hypot(p.vx, p.vy) > 60;
+    const staminaMul = staminaStep(p, dt, pressSprint, moving);
     // Keepers are slower than outfield players on purpose: a keeper who covers
-    // the whole mouth kills scoring (round 3 rebalance — the predictive keeper
-    // cut normal from 3.23 to 1.67 goals/match on its own).
-    const gkSlow = p.role === 'GK' ? 0.72 : 1;
-    const speed = p.role === 'GK' ? PLAYER.speed * skill.speed * gkSlow : PLAYER.speed * 0.94 * carry * chaseBoost * skill.speed * stumbleSlow;
+    // the whole mouth kills scoring. Raised 0.72 -> 0.78 in round 2: the new
+    // restarts (throw-ins, corners, goal kicks) feed the box more often, and
+    // the old keeper speed let normal drift to 3.23 goals/match.
+    const gkSlow = p.role === 'GK' ? 0.78 : 1;
+    const speed = p.role === 'GK'
+      ? PLAYER.speed * skill.speed * gkSlow * staminaMul
+      : PLAYER.speed * 0.94 * carry * chaseBoost * skill.speed * stumbleSlow * staminaMul * (pressSprint ? 1.08 : 1);
     steer(p, p.tx ?? p.homeX, p.ty ?? p.homeY, speed, dt);
     return 0;
   }
@@ -635,9 +827,8 @@ export function createWorld(random, options) {
       }
     }
     const gy = goalCentreY();
-    const top = PITCH.y + BALL.radius; const bottom = PITCH.y + PITCH.height - BALL.radius;
-    if (b.y < top) { b.y = top; b.vy = Math.abs(b.vy) * 0.6; }
-    if (b.y > bottom) { b.y = bottom; b.vy = -Math.abs(b.vy) * 0.6; }
+    // No bounce off the touchlines any more: a ball that leaves the pitch is
+    // a throw-in, detected below (the old clamps made the detection unreachable).
     // Goal posts: small circles at each mouth corner.
     const posts = [
       { x: PITCH.x, y: gy - GOAL.mouth / 2 }, { x: PITCH.x, y: gy + GOAL.mouth / 2 },
@@ -662,13 +853,36 @@ export function createWorld(random, options) {
       }
     }
     const inMouth = b.y > gy - GOAL.mouth / 2 + 2 && b.y < gy + GOAL.mouth / 2 - 2;
+    // Out of bounds is a restart now, not a bounce: the ball used to ricochet
+    // off every line, so there were no throw-ins, corners or goal kicks at all.
+    // A ball crossing the line is out — a goal is checked first, above.
+    if (b.y < PITCH.y - BALL.radius) {
+      state.pendingSet = { kind: 'throw-in', team: state.lastTouch === 'home' ? 'away' : 'home', x: clamp(b.x, PITCH.x + 40, PITCH.x + PITCH.width - 40), y: PITCH.y };
+      return 'setpiece';
+    }
+    if (b.y > PITCH.y + PITCH.height + BALL.radius) {
+      state.pendingSet = { kind: 'throw-in', team: state.lastTouch === 'home' ? 'away' : 'home', x: clamp(b.x, PITCH.x + 40, PITCH.x + PITCH.width - 40), y: PITCH.y + PITCH.height };
+      return 'setpiece';
+    }
     if (b.x < PITCH.x - BALL.radius) {
       if (inMouth && b.z < 26) return 'away'; // ball in the left (home) goal: away scores
-      b.x = PITCH.x - BALL.radius; b.vx = Math.abs(b.vx) * 0.6;
+      // Left goal line: the attacking side's touch gives the defence a goal
+      // kick, the defence's touch gives the attack a corner.
+      if (state.lastTouch === 'away') {
+        state.pendingSet = { kind: 'goal-kick', team: 'home', x: PITCH.x + 62, y: gy };
+      } else {
+        state.pendingSet = { kind: 'corner', team: 'away', x: PITCH.x, y: b.y < gy ? PITCH.y : PITCH.y + PITCH.height };
+      }
+      return 'setpiece';
     }
     if (b.x > PITCH.x + PITCH.width + BALL.radius) {
       if (inMouth && b.z < 26) return 'home';
-      b.x = PITCH.x + PITCH.width + BALL.radius; b.vx = -Math.abs(b.vx) * 0.6;
+      if (state.lastTouch === 'home') {
+        state.pendingSet = { kind: 'goal-kick', team: 'away', x: PITCH.x + PITCH.width - 62, y: gy };
+      } else {
+        state.pendingSet = { kind: 'corner', team: 'home', x: PITCH.x + PITCH.width, y: b.y < gy ? PITCH.y : PITCH.y + PITCH.height };
+      }
+      return 'setpiece';
     }
     return null;
   }
@@ -696,12 +910,47 @@ export function createWorld(random, options) {
       updateParticles(dt);
       ageOverlays(dt);
       if (state.goalTimer <= 0) {
-        state.kickoffTeam = state.scorer === 'home' ? 'away' : 'home';
-        placeTeams(state.kickoffTeam);
-        state.phase = 'play';
-        state.scorer = null;
-        selectControlled();
-        pushCommentary('Bola kembali bergulir.');
+        // Celebration over: play the position-buffer replay, then kick off.
+        state.phase = 'replay';
+        state.replayIdx = 0;
+        state.replayTimer = 3.5;
+        state.replayFrame = state.replayBuf[0] || null;
+      }
+      return events;
+    }
+    if (state.phase === 'replay') {
+      // Render-only: the world is frozen, the buffer plays back frame by frame.
+      state.replayTimer -= dt;
+      state.replayIdx += 1;
+      state.replayFrame = state.replayBuf[Math.min(state.replayIdx, state.replayBuf.length - 1)] || null;
+      updateParticles(dt);
+      ageOverlays(dt);
+      if (state.replayTimer <= 0) resumeAfterGoal();
+      return events;
+    }
+    if (state.phase === 'setpiece') {
+      // The clock is stopped: the taker aims, everyone else waits.
+      const sp = state.setpiece;
+      sp.timer -= dt;
+      // The aim follows the human's steering while they hold a direction —
+      // and the taker shuffles around the ball to stay behind it, so the pass
+      // never meets the taker's own body whichever way it is aimed.
+      if (input && (input.mx !== 0 || input.my !== 0)) {
+        sp.aim = Math.atan2(input.my, input.mx);
+        const taker = state.players[sp.taker];
+        taker.x = state.ball.x - Math.cos(sp.aim) * 34;
+        taker.y = state.ball.y - Math.sin(sp.aim) * 34;
+      }
+      // The AI taker (or a null input: batch, attract) executes after a short
+      // wait; the human executes with shoot or pass. The failsafe fires at 0.
+      const aiTaker = !input || state.players[sp.taker].team === 'away';
+      const wantExec = (input && (input.shoot || input.pass))
+        || (aiTaker && sp.timer <= SETPIECE.aimTime - SETPIECE.aiWait);
+      if (wantExec || sp.timer <= 0) {
+        events |= executeSetpiece();
+      } else {
+        updateParticles(dt);
+        ageOverlays(dt);
       }
       return events;
     }
@@ -721,6 +970,11 @@ export function createWorld(random, options) {
 
     // Ball-carrier tracking: a slow ball touching a player is trapped and dribbled.
     const b = state.ball;
+    // The set-piece grace runs down here, in play only.
+    if (state.graceTimer > 0) {
+      state.graceTimer -= dt;
+      if (state.graceTimer <= 0) state.graceTaker = -1;
+    }
     const c = carrier();
     if (c) {
       const fx = Math.cos(c.facing); const fy = Math.sin(c.facing);
@@ -729,12 +983,18 @@ export function createWorld(random, options) {
       b.vx = c.vx; b.vy = c.vy;
       b.z = 0; b.vz = 0;
     } else {
-      for (const p of state.players) {
+      for (let pi = 0; pi < state.players.length; pi += 1) {
+        const p = state.players[pi];
+        // Set-piece grace: the taker is invisible to the trap/deflect check
+        // for 0.3 s after the kick (see executeSetpiece).
+        if (pi === state.graceTaker) continue;
         const d = dist(p.x, p.y, b.x, b.y);
         if (d < PLAYER.radius + BALL.radius + 2) {
           const sp = Math.hypot(b.vx, b.vy);
           if (sp < BALL.trapSpeed || p.role === 'GK') {
             p.hasBall = true;
+            // Trapping it is touching it last: a restart goes the other way.
+            state.lastTouch = p.team;
             // A completed pass: the ball was in flight to a team-mate.
             if (state.passFlight && state.passFlight.team === p.team) {
               state.stats.passes[p.team] += 1;
@@ -815,11 +1075,21 @@ export function createWorld(random, options) {
       state.trail[i].age += dt;
       if (state.trail[i].age > TRAIL.life) state.trail.splice(i, 1);
     }
+    // Record this frame for the position-buffer replay (the goal frame too:
+    // the replay ends where the goal happened).
+    recordReplayFrame();
     ageOverlays(dt);
     // Squash-and-stretch pulse decays back to round (game-dna squash-stretch).
     b.squash *= Math.exp(-5 * dt);
     if (Math.abs(b.squash) < 0.02) b.squash = 0;
     state.netAmp *= Math.exp(-1.6 * dt);
+    if (goalTeam === 'setpiece') {
+      const spec = state.pendingSet;
+      state.pendingSet = null;
+      startSetpiece(spec);
+      updateParticles(dt);
+      return events;
+    }
     if (goalTeam) {
       const other = goalTeam === 'home' ? 'away' : 'home';
       // A team that trailed at any point and later takes the lead did it the
@@ -904,7 +1174,8 @@ export function createWorld(random, options) {
     state.skill.away = DIFFICULTY[level] || DIFFICULTY.normal;
   }
 
-  /** Apply the team-select screen's picks: team, formation and tactic indices. */
+  /** Apply the team-select screen's picks: team, formation, tactic, time of
+   * day and weather. */
   function setSelection(sel) {
     const team = TEAMS[sel.team] || TEAMS[0];
     const formation = FORMATIONS[sel.formation] || FORMATIONS[0];
@@ -913,8 +1184,10 @@ export function createWorld(random, options) {
     state.skill.home = team.skill;
     state.slots.home = formation.slots;
     state.tactic = tactic;
+    const time = TIMES[sel.time] || TIMES[1];
+    state.venue = { time: time.id, rain: sel.rain === 1 };
   }
 
   reset();
-  return { state, reset, step, attract, selectControlled, carrier, placeTeams, setDifficulty, setSelection };
+  return { state, reset, step, attract, selectControlled, carrier, placeTeams, setDifficulty, setSelection, skipReplay };
 }

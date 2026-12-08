@@ -3,7 +3,7 @@
 // colour. Flat shapes and canvas text for the HUD and the panels. The crowd dots are
 // placed once at boot from a seeded shuffle, so they never flicker between frames.
 
-import { BALL, CELEBRATION_SECONDS, COMMENTARY, DIFFICULTY, FIELD, FONT, FORMATIONS, GOAL, MATCH_SECONDS, MOTES, PALETTE, PITCH, PLAYER, TACTICS, TEAM, TEAMS, TOAST, TRAIL } from './config.js';
+import { BALL, CELEBRATION_SECONDS, COMMENTARY, DIFFICULTY, FIELD, FONT, FORMATIONS, GOAL, MATCH_SECONDS, MOTES, PALETTE, PITCH, PLAYER, RAIN, STAMINA, TACTICS, TEAM, TEAMS, TIMES, TOAST, TRAIL, VENUES, WEATHERS } from './config.js';
 import { createRandom } from './random.js';
 
 export const SCREEN_TITLE = 'title';
@@ -84,27 +84,30 @@ export function createRenderer(canvas) {
     ctx.closePath();
   }
 
-  function drawStands(time, excite) {
-    // Sunset sky over the stands: purple dusk melting into a warm orange
-    // horizon behind the far stand, then the dark green bowl. The name of the
-    // game is Sunset Strikers, so the sky has to say sunset.
+  function drawStands(time, excite, venue) {
+    // The sky and bowl follow the picked venue: day is a bright blue sky with
+    // the floodlights off, night is dark with the floodlights up. Sunset is
+    // the shipped look, byte-identical to before (VENUES.sunset holds the
+    // same numbers as PALETTE).
+    const v = VENUES[(venue && venue.time) || 'sunset'] || VENUES.sunset;
     const sky = ctx.createLinearGradient(0, 0, 0, FIELD.height);
-    sky.addColorStop(0, PALETTE.skyTop);
-    sky.addColorStop(0.13, PALETTE.skyHorizon);
-    sky.addColorStop(0.22, PALETTE.stands);
-    sky.addColorStop(1, PALETTE.standDark);
+    sky.addColorStop(0, v.skyTop);
+    sky.addColorStop(0.13, v.skyHorizon);
+    sky.addColorStop(0.22, v.stands);
+    sky.addColorStop(1, v.standDark);
     ctx.fillStyle = sky;
     ctx.fillRect(0, 0, FIELD.width, FIELD.height);
-    // Floodlight masts above the far stand, with a warm glow spilling down.
+    // Floodlight masts above the far stand, with a warm glow spilling down —
+    // strong at night, faint by day.
     for (const gx of [150, FIELD.width - 150]) {
       const glow = ctx.createRadialGradient(gx, 26, 4, gx, 26, 200);
-      glow.addColorStop(0, 'rgba(255, 224, 150, 0.5)');
+      glow.addColorStop(0, `rgba(255, 224, 150, ${v.flood})`);
       glow.addColorStop(1, 'rgba(255, 224, 150, 0)');
       ctx.fillStyle = glow;
       ctx.fillRect(gx - 200, 0, 400, 230);
       ctx.fillStyle = '#0b1a11';
       ctx.fillRect(gx - 2.5, 12, 5, 54);
-      ctx.fillStyle = '#ffe9a8';
+      ctx.fillStyle = v.flood > 0.2 ? '#ffe9a8' : '#c9c2a8';
       ctx.fillRect(gx - 26, 6, 52, 7);
     }
     // Walkway bands so the bowl reads as a stadium, not a flat border.
@@ -120,11 +123,12 @@ export function createRenderer(canvas) {
     }
   }
 
-  function drawPitch() {
-    // Mowing stripes.
+  function drawPitch(venue) {
+    // Mowing stripes, tinted by the venue (sunset is the shipped green).
+    const v = VENUES[(venue && venue.time) || 'sunset'] || VENUES.sunset;
     const stripes = 10;
     for (let i = 0; i < stripes; i += 1) {
-      ctx.fillStyle = i % 2 === 0 ? PALETTE.pitchA : PALETTE.pitchB;
+      ctx.fillStyle = i % 2 === 0 ? v.pitchA : v.pitchB;
       ctx.fillRect(PITCH.x + (i * PITCH.width) / stripes, PITCH.y, PITCH.width / stripes, PITCH.height);
     }
     ctx.strokeStyle = PALETTE.line;
@@ -243,6 +247,17 @@ export function createRenderer(canvas) {
     ctx.textBaseline = 'middle';
     ctx.fillText(String(p.num), p.x, p.y + 0.5);
     ctx.restore();
+    // Stamina bar (game-dna stamina-rest): a 40x5 bar under the controlled
+    // player — green, amber, then red as the legs tire.
+    if (controlled && typeof p.stamina === 'number') {
+      const frac = Math.max(0, Math.min(1, p.stamina / STAMINA.max));
+      const bw = 40; const bh = 5;
+      const bx = p.x - bw / 2; const by = p.y + PLAYER.radius + 8;
+      ctx.fillStyle = 'rgba(0,0,0,0.55)';
+      ctx.fillRect(bx - 1, by - 1, bw + 2, bh + 2);
+      ctx.fillStyle = frac > 0.5 ? '#7ec850' : frac > 0.25 ? '#ffd166' : '#ff5a3c';
+      ctx.fillRect(bx, by, bw * frac, bh);
+    }
   }
 
   // Sunset dust motes (game-dna weather-particles, dust kind): warm specks
@@ -277,6 +292,50 @@ export function createRenderer(canvas) {
       ctx.fill();
     }
     ctx.globalAlpha = 1;
+  }
+
+  // Rain (game-dna weather-particles, rain kind): slanted streaks in two
+  // depths, splashing on the pitch — a pure function of the world clock, like
+  // the motes, so a staged frame is always the same frame.
+  const rainDrops = [];
+  {
+    const rnd = createRandom(20261208);
+    for (let i = 0; i < RAIN.count; i += 1) {
+      rainDrops.push({
+        x0: rnd() * (FIELD.width + 120), y0: rnd() * FIELD.height,
+        speed: 0.85 + rnd() * 0.35, len: 14 + rnd() * 12,
+        front: i < RAIN.front,
+      });
+    }
+  }
+
+  function drawRain(time, front) {
+    // The scoreboard stays clear of the rain (weather-particles uiMode).
+    const sb = { x: 350, y: 0, w: 580, h: 116 };
+    const span = FIELD.width + 120;
+    ctx.lineWidth = 1.5;
+    for (const d of rainDrops) {
+      if (d.front !== front) continue;
+      const fall = RAIN.fall * d.speed;
+      const y = ((d.y0 + time * fall) % FIELD.height + FIELD.height) % FIELD.height;
+      const x = (((d.x0 + time * RAIN.wind * d.speed) % span) + span) % span - 60;
+      if (x > sb.x && x < sb.x + sb.w && y > sb.y && y < sb.y + sb.h) continue;
+      const slant = (RAIN.wind / fall) * d.len;
+      ctx.strokeStyle = front ? 'rgba(200, 220, 255, 0.5)' : 'rgba(200, 220, 255, 0.28)';
+      ctx.beginPath();
+      ctx.moveTo(x, y);
+      ctx.lineTo(x - slant, y - d.len);
+      ctx.stroke();
+      // Splash tick where the drop lands on the pitch.
+      if (y > PITCH.y + PITCH.height - 4 && y < PITCH.y + PITCH.height + 8
+        && x > PITCH.x && x < PITCH.x + PITCH.width) {
+        ctx.strokeStyle = front ? 'rgba(220, 235, 255, 0.55)' : 'rgba(220, 235, 255, 0.3)';
+        ctx.beginPath();
+        ctx.moveTo(x - 4, PITCH.y + PITCH.height + 2);
+        ctx.lineTo(x + 4, PITCH.y + PITCH.height + 2);
+        ctx.stroke();
+      }
+    }
   }
 
   function drawTrail(trail) {
@@ -440,6 +499,39 @@ export function createRenderer(canvas) {
     ctx.globalAlpha = 1;
   }
 
+  /** Set-piece aim: an arrow from the ball along the aim, a ring on the
+   * taker, in the taking team's colour. */
+  function drawSetpieceAim(state) {
+    const sp = state.setpiece;
+    if (!sp) return;
+    const taker = state.players[sp.taker];
+    const team = teamOf(state, sp.team);
+    const b = state.ball;
+    ctx.strokeStyle = team.colour;
+    ctx.lineWidth = 2.5;
+    ctx.beginPath();
+    ctx.arc(taker.x, taker.y, PLAYER.radius + 5, 0, Math.PI * 2);
+    ctx.stroke();
+    const ax = Math.cos(sp.aim); const ay = Math.sin(sp.aim);
+    const len = 96;
+    const ex = b.x + ax * len; const ey = b.y + ay * len;
+    ctx.strokeStyle = team.colour;
+    ctx.lineWidth = 3;
+    ctx.setLineDash([10, 7]);
+    ctx.beginPath();
+    ctx.moveTo(b.x + ax * 16, b.y + ay * 16);
+    ctx.lineTo(ex, ey);
+    ctx.stroke();
+    ctx.setLineDash([]);
+    ctx.fillStyle = team.colour;
+    ctx.beginPath();
+    ctx.moveTo(ex + ax * 14, ey + ay * 14);
+    ctx.lineTo(ex - ay * 8, ey + ax * 8);
+    ctx.lineTo(ex + ay * 8, ey - ax * 8);
+    ctx.closePath();
+    ctx.fill();
+  }
+
   function drawScoreboard(state) {
     const w = 560; const h = 56;
     const x = (FIELD.width - w) / 2; const y = 10;
@@ -548,6 +640,29 @@ export function createRenderer(canvas) {
     ctx.fillStyle = PALETTE.muted;
     ctx.font = `13px ${FONT}`;
     ctx.fillText(`${state.homeTeam.name} · ${DIFFICULTY[state.difficulty].label}`, 1248, 48);
+    // Stamina chip (game-dna stamina-rest): the controlled player's meter.
+    const cp = state.players[state.controlled];
+    if (cp && typeof cp.stamina === 'number') {
+      const frac = Math.max(0, Math.min(1, cp.stamina / STAMINA.max));
+      ctx.fillStyle = PALETTE.panel;
+      roundRect(16, 66, 330, 22, 8);
+      ctx.fill();
+      ctx.strokeStyle = 'rgba(255,255,255,0.25)';
+      ctx.stroke();
+      ctx.fillStyle = PALETTE.muted;
+      ctx.font = `bold 11px ${FONT}`;
+      ctx.textAlign = 'left';
+      ctx.textBaseline = 'middle';
+      ctx.fillText('STAMINA', 28, 77);
+      ctx.fillStyle = 'rgba(255,255,255,0.18)';
+      ctx.fillRect(96, 71, 180, 10);
+      ctx.fillStyle = frac > 0.5 ? '#7ec850' : frac > 0.25 ? '#ffd166' : '#ff5a3c';
+      ctx.fillRect(96, 71, 180 * frac, 10);
+      ctx.fillStyle = PALETTE.text;
+      ctx.font = `bold 13px ${FONT}`;
+      ctx.textAlign = 'right';
+      ctx.fillText(`${Math.round(cp.stamina)}%`, 334, 77);
+    }
   }
 
   /** Live commentary ticker (game-dna dialogue-box, adapted): one line at the
@@ -868,12 +983,78 @@ export function createRenderer(canvas) {
     ctx.textAlign = 'left';
     ctx.fillText(TACTICS[pick.tactic].desc, 806, tacY + 38);
 
+    // Venue row: time of day and weather. Row 3 is time, row 4 is weather;
+    // row 5 is the kick-off button. Default is sunset, clear — the shipped
+    // look, byte-identical to before when it stays on Senja + Cerah.
+    const venY = py + 512;
+    const timeIdx = pick.time ?? 1; const rainIdx = pick.rain ?? 0;
+    ctx.fillStyle = PALETTE.banner;
+    ctx.font = `bold 16px ${FONT}`;
+    ctx.textAlign = 'left';
+    ctx.fillText('WAKTU', 104, venY + 12);
+    TIMES.forEach((t, i) => {
+      const tx = 180 + i * 84; const tw = 76; const th = 24;
+      const chosen = timeIdx === i;
+      ctx.fillStyle = chosen ? 'rgba(255,209,102,0.16)' : 'rgba(255,255,255,0.06)';
+      roundRect(tx, venY, tw, th, 8);
+      ctx.fill();
+      ctx.strokeStyle = chosen ? PALETTE.banner : 'rgba(255,255,255,0.25)';
+      ctx.lineWidth = chosen ? 2 : 1;
+      roundRect(tx, venY, tw, th, 8);
+      ctx.stroke();
+      ctx.fillStyle = PALETTE.text;
+      ctx.font = `bold 15px ${FONT}`;
+      ctx.textAlign = 'center';
+      ctx.fillText(t.label, tx + tw / 2, venY + 13);
+      selectRegions.push({ kind: 'time', index: i, x: tx, y: venY, w: tw, h: th });
+    });
+    if (pick.row === 3) {
+      ctx.strokeStyle = 'rgba(255,209,102,0.7)';
+      ctx.lineWidth = 2;
+      ctx.setLineDash([6, 4]);
+      roundRect(172, venY - 6, 268, 36, 10);
+      ctx.stroke();
+      ctx.setLineDash([]);
+    }
+    ctx.fillStyle = PALETTE.banner;
+    ctx.font = `bold 16px ${FONT}`;
+    ctx.textAlign = 'left';
+    ctx.fillText('CUACA', 470, venY + 12);
+    WEATHERS.forEach((w, i) => {
+      const wx = 546 + i * 84; const ww = 76; const wh = 24;
+      const chosen = rainIdx === i;
+      ctx.fillStyle = chosen ? 'rgba(255,209,102,0.16)' : 'rgba(255,255,255,0.06)';
+      roundRect(wx, venY, ww, wh, 8);
+      ctx.fill();
+      ctx.strokeStyle = chosen ? PALETTE.banner : 'rgba(255,255,255,0.25)';
+      ctx.lineWidth = chosen ? 2 : 1;
+      roundRect(wx, venY, ww, wh, 8);
+      ctx.stroke();
+      ctx.fillStyle = PALETTE.text;
+      ctx.font = `bold 15px ${FONT}`;
+      ctx.textAlign = 'center';
+      ctx.fillText(w.label, wx + ww / 2, venY + 13);
+      selectRegions.push({ kind: 'rain', index: i, x: wx, y: venY, w: ww, h: wh });
+    });
+    if (pick.row === 4) {
+      ctx.strokeStyle = 'rgba(255,209,102,0.7)';
+      ctx.lineWidth = 2;
+      ctx.setLineDash([6, 4]);
+      roundRect(538, venY - 6, 184, 36, 10);
+      ctx.stroke();
+      ctx.setLineDash([]);
+    }
+    ctx.fillStyle = PALETTE.muted;
+    ctx.font = `13px ${FONT}`;
+    ctx.textAlign = 'left';
+    ctx.fillText(`${TIMES[timeIdx].label} · ${WEATHERS[rainIdx].label}`, 716, venY + 12);
+
     // Kick-off button.
-    const kbX = (FIELD.width - 320) / 2; const kbY = py + 540; const kbW = 320; const kbH = 58;
-    ctx.fillStyle = pick.row === 3 ? '#ffd166' : '#e8b64c';
+    const kbX = (FIELD.width - 320) / 2; const kbY = py + 552; const kbW = 320; const kbH = 58;
+    ctx.fillStyle = pick.row === 5 ? '#ffd166' : '#e8b64c';
     roundRect(kbX, kbY, kbW, kbH, 12);
     ctx.fill();
-    if (pick.row === 3) {
+    if (pick.row === 5) {
       ctx.strokeStyle = '#ffffff';
       ctx.lineWidth = 2.5;
       roundRect(kbX - 4, kbY - 4, kbW + 8, kbH + 8, 14);
@@ -910,8 +1091,9 @@ export function createRenderer(canvas) {
       ctx.translate(sx, sy);
       shakeFrame += 1;
     } else { shakeAmp = 0; shakeFrame = 0; shakeLen = 0; }
-    drawStands(state.time, state.phase === 'goal' ? 1 : 0);
-    drawPitch();
+    drawStands(state.time, state.phase === 'goal' ? 1 : 0, state.venue);
+    drawPitch(state.venue);
+    if (state.venue && state.venue.rain) drawRain(state.time, false);
     drawMotes(state.time, false);
     drawGoals(state);
     // Players sorted so the lower ones draw last (a hint of depth).
@@ -919,7 +1101,9 @@ export function createRenderer(canvas) {
     for (const p of players) drawPlayer(state, p, screen === SCREEN_PLAY && state.players[state.controlled] === p);
     drawTrail(state.trail);
     drawBall(state.ball);
+    if (state.phase === 'setpiece') drawSetpieceAim(state);
     drawParticles(state.particles);
+    if (state.venue && state.venue.rain) drawRain(state.time, true);
     drawMotes(state.time, true);
     drawBarks(state);
     // Charge bar over the controlled player while a shot is being held.
@@ -993,6 +1177,41 @@ export function createRenderer(canvas) {
     if (screen === SCREEN_PLAY) {
       drawMatchStats(state);
       drawTicker(state);
+    }
+
+    // Set-piece banner: the restart's name and the taker's team, dimming the
+    // field so the aim arrow reads.
+    if (state.phase === 'setpiece' && state.setpiece && screen === SCREEN_PLAY) {
+      const sp = state.setpiece;
+      const team = teamOf(state, sp.team);
+      ctx.fillStyle = 'rgba(8, 20, 13, 0.35)';
+      ctx.fillRect(0, 0, FIELD.width, FIELD.height);
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillStyle = PALETTE.banner;
+      ctx.font = `bold 64px ${FONT}`;
+      ctx.fillText(sp.label, FIELD.width / 2, FIELD.height / 2 - 40);
+      ctx.fillStyle = team.colour;
+      ctx.font = `bold 26px ${FONT}`;
+      ctx.fillText(`${team.name} — aim with WASD, X to pass, Space to shoot`, FIELD.width / 2, FIELD.height / 2 + 14);
+    }
+
+    // Replay label: the goal just scored is playing back from the position
+    // buffer. The chip sits below the scoreboard, clear of the stats panels.
+    if (state.phase === 'replay' && screen === SCREEN_PLAY) {
+      ctx.fillStyle = PALETTE.panel;
+      roundRect(FIELD.width / 2 - 75, 118, 150, 34, 8);
+      ctx.fill();
+      ctx.strokeStyle = 'rgba(255,255,255,0.25)';
+      ctx.stroke();
+      ctx.fillStyle = PALETTE.banner;
+      ctx.font = `bold 18px ${FONT}`;
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText('⏪ REPLAY', FIELD.width / 2, 135);
+      ctx.fillStyle = PALETTE.muted;
+      ctx.font = `14px ${FONT}`;
+      ctx.fillText('press any key to skip', FIELD.width / 2, 168);
     }
 
     if (state.phase === 'goal' && screen === SCREEN_PLAY) {

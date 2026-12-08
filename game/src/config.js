@@ -76,6 +76,88 @@ export const TACKLE = {
   stealChance: 0.45,
 };
 
+/** Stamina (game-dna stamina-rest, adapted to a real-time game: a 0..100
+ * meter per player, not pips). Sprinting drains it, standing still refills
+ * it fastest; tired legs are slower, exhausted legs cannot sprint. */
+export const STAMINA = {
+  max: 100,
+  /** Drain per second while sprinting: 10/s, so a full sprint lasts 10 s
+   * and legs tire over a long press, not in one chase. (14/s left defenders
+   * exhausted and the normal rate drifted above 3 goals/match.) */
+  sprintDrain: 10,
+  /** Flat cost of one tackle lunge. */
+  lungeCost: 8,
+  /** Refill per second while standing still / moving without sprint. */
+  regenIdle: 12,
+  regenMove: 8,
+  /** Below this, speed is multiplied by tiredMul (0.92: tired legs are
+   * noticeably slower, not crippled — 0.85 let the normal rate drift past
+   * 3 goals/match). */
+  tiredBelow: 25,
+  tiredMul: 0.92,
+  /** Below this, speed is multiplied by exhaustedMul and sprint is ignored
+   * (0.85, softened from 0.7 for the same reason). */
+  exhaustedBelow: 10,
+  exhaustedMul: 0.85,
+};
+
+/** Set-piece tuning: how long the taker may aim before the failsafe kicks. */
+export const SETPIECE = {
+  /** Seconds before the failsafe executes the restart on its own. */
+  aimTime: 2.5,
+  /** Seconds the AI taker (or a null input) waits before executing. */
+  aiWait: 0.8,
+  /** Lift of a throw-in / corner / goal kick. */
+  lift: 120,
+};
+
+/**
+ * Venues (game-dna weather-particles rain, adapted): three times of day and
+ * optional rain. Sunset is the shipped look, byte-identical to before — the
+ * same sky, stands and pitch numbers as PALETTE, so the default frame does
+ * not change by a pixel. Day is a bright blue sky with the floodlights off;
+ * night is a dark sky with the floodlights up and a dimmer pitch.
+ */
+export const VENUES = {
+  day: {
+    label: 'Siang',
+    skyTop: '#2f6fb2', skyHorizon: '#bfe3f5', stands: '#1d3a24', standDark: '#122a18',
+    pitchA: '#4db877', pitchB: '#45ab6e', flood: 0.12,
+  },
+  sunset: {
+    label: 'Senja',
+    skyTop: '#3a1e3e', skyHorizon: '#e2703a', stands: '#12291c', standDark: '#0d1f14',
+    pitchA: '#41a55f', pitchB: '#38965a', flood: 0.5,
+  },
+  night: {
+    label: 'Malam',
+    skyTop: '#0b1026', skyHorizon: '#1c2a52', stands: '#0d1a12', standDark: '#081208',
+    pitchA: '#2f7a48', pitchB: '#2a6e42', flood: 0.8,
+  },
+};
+export const TIMES = [
+  { id: 'day', label: 'Siang' },
+  { id: 'sunset', label: 'Senja' },
+  { id: 'night', label: 'Malam' },
+];
+export const WEATHERS = [
+  { id: 'clear', label: 'Cerah' },
+  { id: 'rain', label: 'Hujan' },
+];
+
+/** Rain (game-dna weather-particles, rain kind): slanted streaks in two
+ * depths, splashing on the pitch — a pure function of the world clock, like
+ * the sunset motes, so a staged frame is always the same frame. */
+export const RAIN = {
+  count: 110,
+  /** How many of them draw in front of the players (the rest draw behind). */
+  front: 44,
+  /** Fall speed, px/s. */
+  fall: 640,
+  /** Wind push, px/s (streaks slant with it). */
+  wind: 90,
+};
+
 /** Game-feel tuning (game-dna: shake, hit-stop, flash). */
 export const FEEL = {
   shakeGoal: 11,
