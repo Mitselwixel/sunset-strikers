@@ -152,6 +152,35 @@ export const TEAM = {
   away: { name: 'Azure Rovers', short: 'AZR', colour: '#2f7de1', dark: '#1b4f9c', trim: '#aee2ff' },
 };
 
+/**
+ * Pickable home teams. Ratings are 1..5 (speed / attack / defence) and the
+ * skill line is the team's own ALLY_SKILL: Ember plays exactly at the base
+ * numbers, so the default team changes nothing about the balance. A team's
+ * skill only ever moves the home side.
+ */
+export const TEAMS = [
+  {
+    id: 'ember', name: 'Ember FC', short: 'EMB', colour: '#ff6b35', dark: '#c73e1d', trim: '#ffd166',
+    spd: 3, atk: 3, def: 3, style: 'Seimbang', desc: 'The sunset side — solid at everything, special at nothing.',
+    skill: ALLY_SKILL,
+  },
+  {
+    id: 'solar', name: 'Solar Strikers', short: 'SOL', colour: '#ffc93c', dark: '#a86f00', trim: '#fff3c4',
+    spd: 5, atk: 4, def: 2, style: 'Kilat', desc: 'Blistering pace, shoots early, leaves gaps behind.',
+    skill: { ...ALLY_SKILL, speed: 1.05, aim: 24, shootRange: 460, press: 0.95 },
+  },
+  {
+    id: 'harbour', name: 'Harbour United', short: 'HAR', colour: '#37b6a8', dark: '#1d7a6e', trim: '#c8fff4',
+    spd: 2, atk: 2, def: 5, style: 'Tembok', desc: 'A wall at the back — a keeper who reads everything.',
+    skill: { ...ALLY_SKILL, speed: 0.97, aim: 30, shootRange: 400, press: 0.95, gkPredict: 0.25 },
+  },
+  {
+    id: 'cinder', name: 'Cinder Wolves', short: 'CIN', colour: '#b678e8', dark: '#6d3a9e', trim: '#ecd9ff',
+    spd: 3, atk: 5, def: 3, style: 'Power', desc: 'Heavy shots from anywhere — the keeper hates them.',
+    skill: { ...ALLY_SKILL, aim: 22, shootRange: 480, press: 1.0, speed: 0.98 },
+  },
+];
+
 /** Formation slots, as fractions of the pitch from the team's own goal (x) and width (y). */
 export const FORMATION = [
   { role: 'GK', x: 0.03, y: 0.5 },
@@ -160,6 +189,56 @@ export const FORMATION = [
   { role: 'FW', x: 0.55, y: 0.32 },
   { role: 'FW', x: 0.55, y: 0.68 },
 ];
+
+/**
+ * Pickable formations (game-dna squad-formation, adapted: rows are the shape
+ * the team holds, not a separate editor). 4-4-2 is the default shape the game
+ * shipped with; 4-3-3 pushes the midfield up; 3-5-2 packs three at the back.
+ */
+export const FORMATIONS = [
+  {
+    id: '442', label: '4-4-2', tag: 'Seimbang', desc: 'Two banks, two up front — the shape the team knows.',
+    slots: FORMATION,
+  },
+  {
+    id: '433', label: '4-3-3', tag: 'Menyerang', desc: 'Midfield pushed high, one striker on the shoulder.',
+    slots: [
+      { role: 'GK', x: 0.03, y: 0.5 },
+      { role: 'DF', x: 0.22, y: 0.5 },
+      { role: 'MF', x: 0.45, y: 0.28 },
+      { role: 'MF', x: 0.45, y: 0.72 },
+      { role: 'FW', x: 0.62, y: 0.5 },
+    ],
+  },
+  {
+    id: '352', label: '3-5-2', tag: 'Bertahan', desc: 'Three at the back, one lone striker to hold up.',
+    slots: [
+      { role: 'GK', x: 0.03, y: 0.5 },
+      { role: 'DF', x: 0.24, y: 0.24 },
+      { role: 'DF', x: 0.24, y: 0.5 },
+      { role: 'DF', x: 0.24, y: 0.76 },
+      { role: 'FW', x: 0.55, y: 0.5 },
+    ],
+  },
+];
+
+/**
+ * Tactics (game-dna tactic-rules, adapted: one ordered rule per side — the
+ * home team's carrier and support play by it). Only the home team plays by a
+ * tactic; the away side always plays balanced, so the dial never moves the
+ * opposition. ahead: how far support runs ahead of the carrier, px.
+ * shootP: how often a carrier in range pulls the trigger. rangeMul: how far
+ * out "in range" reaches.
+ */
+export const TACTICS = [
+  { id: 'attacking', label: 'Menyerang', desc: 'Players push up, shots fly earlier.', ahead: 260, shootP: 0.85, rangeMul: 1.15 },
+  { id: 'balanced', label: 'Seimbang', desc: 'Hold the shape, pick the moment.', ahead: 190, shootP: 0.75, rangeMul: 1 },
+  { id: 'defensive', label: 'Bertahan', desc: 'Stay compact, shoot only when sure.', ahead: 120, shootP: 0.6, rangeMul: 0.85 },
+];
+
+/** Live commentary ticker (game-dna dialogue-box, adapted: self-clearing
+ * captions, never a box that waits for input). hold: seconds a line stays up. */
+export const COMMENTARY = { hold: 3.5 };
 
 export const PALETTE = {
   stands: '#12291c',

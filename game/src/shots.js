@@ -3,7 +3,7 @@
 // the frame is what a real match looks like and the same seed always gives the same frame.
 
 import { MATCH_SECONDS, PITCH, STEP } from './config.js';
-import { SCREEN_OVER, SCREEN_PLAY, SCREEN_TITLE } from './render.js';
+import { SCREEN_OVER, SCREEN_PLAY, SCREEN_SELECT } from './render.js';
 
 const MENU_SECONDS = 6;
 const PLAY_SECONDS = 24;
@@ -42,6 +42,12 @@ export function stageShot(name, world) {
       && world.state.ball.x < PITCH.x + PITCH.width * 0.88;
     const found = simulate(world, attacking, LIMIT_SECONDS, true);
     if (!found) simulate(world, () => world.state.time > PLAY_SECONDS, 30, true);
+    // The ticker only shows a fresh line: if the last one aged out on the way
+    // here, stage the attack the frame is showing — half a second in, so the
+    // slide-in has finished and the line reads at full strength.
+    if (world.state.time - world.state.commentary.born > 2) {
+      world.state.commentary = { text: 'Serangan berbahaya! Ember FC menekan.', born: world.state.time - 0.5 };
+    }
     return { screen: SCREEN_PLAY, best: '' };
   }
   if (name === 'goal') {
@@ -75,5 +81,6 @@ export function stageShot(name, world) {
     return { screen: SCREEN_OVER, best: '' };
   }
   simulate(world, () => world.state.time > MENU_SECONDS, LIMIT_SECONDS);
-  return { screen: SCREEN_TITLE, best: '' };
+  // The menu shot is the team-select screen: Solar Strikers, 4-3-3, attacking.
+  return { screen: SCREEN_SELECT, best: '', select: { team: 1, formation: 1, tactic: 0, row: 0 } };
 }

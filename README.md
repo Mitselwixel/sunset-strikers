@@ -18,6 +18,13 @@ each level. Hold Space to charge a shot and bend it with spin; a hard kick
 freezes the world for a beat, the camera shakes, and a goal washes the field
 in light.
 
+Before kick-off, pick your side: four teams with different ratings (Ember FC,
+Solar Strikers, Harbour United, Cinder Wolves), three formations (4-4-2, 4-3-3,
+3-5-2) and three tactics (attacking, balanced, defensive) — the shape and the
+tactic really change how your team plays. During the match a live stats strip
+shows shots, possession and passes, a commentary ticker calls the big moments,
+and full time brings a stats table with the scorers.
+
 ## Play
 
 Open `game/index.html` in a desktop browser (or serve `game/` with any static
@@ -26,15 +33,20 @@ no build step, no external assets; every sound is synthesised in code.
 
 | Control | Action |
 | --- | --- |
-| WASD / arrow keys | Move (you control the ringed Ember player nearest the ball) |
+| Enter / click (title) | Open the team-select screen |
+| ↑ ↓ ← → (team select) | Choose a row, change the pick |
+| 1–4 (team select) | Pick a team directly |
+| Enter (team select) | Confirm the row / kick off |
+| Esc (team select) | Back to the title screen |
+| WASD / arrow keys | Move (you control the ringed player nearest the ball) |
 | Space (hold) | Charge a shot — release to shoot, harder and with more bend the longer you hold (aim with the pointer, or up/down to pick a corner) |
 | X | Pass to the most open teammate |
 | Click | Shoot towards the pointer |
 | Shift | Sprint |
-| 1 / 2 / 3 | Difficulty: Amateur / Pro / Legend (opposition only) |
+| 1 / 2 / 3 (title) | Difficulty: Amateur / Pro / Legend (opposition only) |
 | P / Esc | Pause |
 | M | Mute |
-| Enter | Kick off / play again |
+| Enter (full time) | Pick a team and play again |
 
 Win the ball, work it up the pitch, and beat the keeper before the clock runs out.
 The match ends at full time — the result screen shows the score and lets you run
@@ -43,8 +55,8 @@ it back.
 ## Layout
 
 - `game/` — the playable game as static files (`index.html` + ES modules under `src/`)
-- `game/src/world.js` — rules: physics, AI, goals, clock, kickoffs
-- `game/src/render.js` — canvas drawing: pitch, stands, crowd, scoreboard, screens
+- `game/src/world.js` — rules: physics, AI, goals, clock, kickoffs, teams/formations/tactics, match stats and the commentary ticker
+- `game/src/render.js` — canvas drawing: pitch, stands, crowd, scoreboard, team-select screen, HUD stats, full-time stats table, screens
 - `game/src/audio.js` — synthesised sound effects (WebAudio, no audio files)
 - `scripts/batch.mjs` — headless batch runner: AI-vs-AI matches per difficulty, for tuning
 - `screenshots/` — real renders of the game's own code

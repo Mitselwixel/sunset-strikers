@@ -3,13 +3,22 @@
 // colour. Flat shapes and canvas text for the HUD and the panels. The crowd dots are
 // placed once at boot from a seeded shuffle, so they never flicker between frames.
 
-import { BALL, CELEBRATION_SECONDS, DIFFICULTY, FIELD, FONT, GOAL, MATCH_SECONDS, MOTES, PALETTE, PITCH, PLAYER, TEAM, TOAST, TRAIL } from './config.js';
+import { BALL, CELEBRATION_SECONDS, COMMENTARY, DIFFICULTY, FIELD, FONT, FORMATIONS, GOAL, MATCH_SECONDS, MOTES, PALETTE, PITCH, PLAYER, TACTICS, TEAM, TEAMS, TOAST, TRAIL } from './config.js';
 import { createRandom } from './random.js';
 
 export const SCREEN_TITLE = 'title';
+export const SCREEN_SELECT = 'select';
 export const SCREEN_PLAY = 'play';
 export const SCREEN_PAUSED = 'paused';
 export const SCREEN_OVER = 'over';
+
+/** The team to draw for a side: the picked home team, else the defaults. */
+function teamOf(state, side) {
+  return side === 'home' ? (state.homeTeam || TEAM.home) : TEAM.away;
+}
+
+/** Motion's easeOut: a panel that slides in fast and settles (used by the ticker). */
+function easeOutCubic(t) { return 1 - Math.pow(1 - t, 3); }
 
 function fmtClock(seconds) {
   const s = Math.max(0, Math.ceil(seconds));
@@ -27,6 +36,8 @@ export function createRenderer(canvas) {
   let shakeFrame = 0;
   let shakeLen = 0;
   let flashFrames = 0;
+  /** Clickable regions of the team-select screen, rebuilt every draw. */
+  const selectRegions = [];
 
   // The crowd: dots in the stands ring around the pitch, each with a fixed seat and a
   // shirt colour, plus a phase so the wave rolls through them over time.
@@ -180,8 +191,8 @@ export function createRenderer(canvas) {
     }
   }
 
-  function drawPlayer(p, controlled) {
-    const team = TEAM[p.team];
+  function drawPlayer(state, p, controlled) {
+    const team = teamOf(state, p.team);
     // Shadow.
     ctx.fillStyle = PALETTE.shadow;
     ctx.beginPath();
@@ -440,31 +451,34 @@ export function createRenderer(canvas) {
     ctx.stroke();
     ctx.textBaseline = 'middle';
     ctx.font = `bold 26px ${FONT}`;
-    ctx.fillStyle = TEAM.home.colour;
+    ctx.fillStyle = teamOf(state, 'home').colour;
     ctx.textAlign = 'right';
-    ctx.fillText(TEAM.home.short, x + 150, y + h / 2 + 1);
+    ctx.fillText(teamOf(state, 'home').short, x + 150, y + h / 2 + 1);
     ctx.fillStyle = PALETTE.text;
     ctx.textAlign = 'center';
     ctx.fillText(`${state.score.home}  –  ${state.score.away}`, x + w / 2, y + h / 2 + 1);
-    ctx.fillStyle = TEAM.away.colour;
+    ctx.fillStyle = teamOf(state, 'away').colour;
     ctx.textAlign = 'left';
-    ctx.fillText(TEAM.away.short, x + w - 150, y + h / 2 + 1);
-    // Clock in its own pill under the board, so it reads at a glance.
-    ctx.fillStyle = 'rgba(10, 26, 18, 0.88)';
-    roundRect(x + w / 2 - 54, y + h + 6, 108, 28, 14);
-    ctx.fill();
-    ctx.strokeStyle = 'rgba(255,255,255,0.2)';
-    ctx.stroke();
-    ctx.fillStyle = PALETTE.text;
-    ctx.font = `bold 18px ${FONT}`;
-    ctx.textAlign = 'center';
-    ctx.fillText(fmtClock(state.clock), x + w / 2, y + h + 21);
-    // Match progress bar under the clock.
-    const elapsed = 1 - state.clock / MATCH_SECONDS;
-    ctx.fillStyle = 'rgba(255,255,255,0.18)';
-    ctx.fillRect(x + w / 2 - 60, y + h + 44, 120, 4);
-    ctx.fillStyle = PALETTE.banner;
-    ctx.fillRect(x + w / 2 - 60, y + h + 44, 120 * Math.min(1, elapsed), 4);
+    ctx.fillText(teamOf(state, 'away').short, x + w - 150, y + h / 2 + 1);
+    // Clock in its own pill under the board, so it reads at a glance — hidden
+    // at full time, where the stats panel sits over that spot.
+    if (state.phase !== 'over') {
+      ctx.fillStyle = 'rgba(10, 26, 18, 0.88)';
+      roundRect(x + w / 2 - 54, y + h + 6, 108, 28, 14);
+      ctx.fill();
+      ctx.strokeStyle = 'rgba(255,255,255,0.2)';
+      ctx.stroke();
+      ctx.fillStyle = PALETTE.text;
+      ctx.font = `bold 18px ${FONT}`;
+      ctx.textAlign = 'center';
+      ctx.fillText(fmtClock(state.clock), x + w / 2, y + h + 21);
+      // Match progress bar under the clock.
+      const elapsed = 1 - state.clock / MATCH_SECONDS;
+      ctx.fillStyle = 'rgba(255,255,255,0.18)';
+      ctx.fillRect(x + w / 2 - 60, y + h + 44, 120, 4);
+      ctx.fillStyle = PALETTE.banner;
+      ctx.fillRect(x + w / 2 - 60, y + h + 44, 120 * Math.min(1, elapsed), 4);
+    }
   }
 
   function centrePanel(title, lines, accent) {
@@ -490,6 +504,395 @@ export function createRenderer(canvas) {
     });
   }
 
+  /** Match-stats HUD (top-left, in the stands, never over the pitch): shots,
+   * possession and passes, counted from play. The top-right chip names the
+   * picked shape, tactic, team and difficulty. */
+  function drawMatchStats(state) {
+    const st = state.stats;
+    const possTotal = st.possession.home + st.possession.away;
+    const possHome = possTotal > 0 ? Math.round((st.possession.home / possTotal) * 100) : 50;
+    ctx.fillStyle = PALETTE.panel;
+    roundRect(16, 12, 330, 48, 10);
+    ctx.fill();
+    ctx.strokeStyle = 'rgba(255,255,255,0.25)';
+    ctx.lineWidth = 1;
+    ctx.stroke();
+    const cols = [
+      { label: 'TEMBAKAN', value: `${state.shots.home} – ${state.shots.away}` },
+      { label: 'PENGUASAAN', value: `${possHome}%` },
+      { label: 'UMPAN', value: `${st.passes.home} – ${st.passes.away}` },
+    ];
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    cols.forEach((c, i) => {
+      const cx = 16 + 55 + i * 110;
+      ctx.fillStyle = PALETTE.muted;
+      ctx.font = `11px ${FONT}`;
+      ctx.fillText(c.label, cx, 26);
+      ctx.fillStyle = PALETTE.text;
+      ctx.font = `bold 18px ${FONT}`;
+      ctx.fillText(c.value, cx, 45);
+    });
+    // The picked shape and tactic, top-right.
+    const formIdx = FORMATIONS.findIndex((f) => f.slots === state.slots.home);
+    const form = FORMATIONS[formIdx >= 0 ? formIdx : 0];
+    ctx.fillStyle = PALETTE.panel;
+    roundRect(934, 12, 330, 48, 10);
+    ctx.fill();
+    ctx.strokeStyle = 'rgba(255,255,255,0.25)';
+    ctx.stroke();
+    ctx.textAlign = 'right';
+    ctx.fillStyle = PALETTE.text;
+    ctx.font = `bold 17px ${FONT}`;
+    ctx.fillText(`${form.label} · ${state.tactic.label}`, 1248, 28);
+    ctx.fillStyle = PALETTE.muted;
+    ctx.font = `13px ${FONT}`;
+    ctx.fillText(`${state.homeTeam.name} · ${DIFFICULTY[state.difficulty].label}`, 1248, 48);
+  }
+
+  /** Live commentary ticker (game-dna dialogue-box, adapted): one line at the
+   * foot of the screen, sliding in with a Motion easeOut and leaving on its
+   * own timer — it never waits for input. */
+  function drawTicker(state) {
+    const line = state.commentary;
+    if (!line || !line.text) return;
+    const age = state.time - line.born;
+    if (age < 0 || age > COMMENTARY.hold) return;
+    const slide = age < 0.25 ? (1 - easeOutCubic(age / 0.25)) * 48 : 0;
+    const fade = Math.min(1, age / 0.12) * Math.min(1, (COMMENTARY.hold - age) / 0.4);
+    ctx.save();
+    ctx.globalAlpha = Math.max(0, fade);
+    ctx.translate(-slide, 0);
+    ctx.fillStyle = PALETTE.panel;
+    roundRect(16, 676, 1248, 24, 8);
+    ctx.fill();
+    ctx.fillStyle = PALETTE.banner;
+    roundRect(16, 676, 56, 24, 8);
+    ctx.fill();
+    ctx.fillStyle = '#1c2430';
+    ctx.font = `bold 12px ${FONT}`;
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText('LIVE', 44, 688.5);
+    ctx.fillStyle = PALETTE.text;
+    ctx.font = `15px ${FONT}`;
+    ctx.textAlign = 'left';
+    ctx.fillText(line.text, 84, 688.5);
+    ctx.restore();
+  }
+
+  function fmtMatchTime(seconds) {
+    const s = Math.max(0, Math.floor(seconds));
+    return `${Math.floor(s / 60)}'${String(s % 60).padStart(2, '0')}"`;
+  }
+
+  /** Full-time stats table: the score, the scorers, then one row per stat
+   * with a bar each way so the balance of the match reads at a glance. */
+  function drawFullTime(state, best) {
+    const st = state.stats;
+    const possTotal = st.possession.home + st.possession.away;
+    const possHome = possTotal > 0 ? Math.round((st.possession.home / possTotal) * 100) : 50;
+    const home = teamOf(state, 'home'); const away = teamOf(state, 'away');
+    const rows = [
+      { label: 'Shots', hv: state.shots.home, av: state.shots.away },
+      { label: 'Shots on target', hv: st.shotsOnTarget.home, av: st.shotsOnTarget.away },
+      { label: 'Possession', hv: possHome, av: 100 - possHome, suffix: '%' },
+      { label: 'Passes', hv: st.passes.home, av: st.passes.away },
+      { label: 'Tackles', hv: st.tackles.home, av: st.tackles.away },
+    ];
+    const shown = state.scorers.slice(0, 4);
+    const tableY = 258 + shown.length * 22;
+    const h = tableY + rows.length * 36 + 96;
+    const w = 720;
+    const x = (FIELD.width - w) / 2;
+    const y = Math.max(24, (FIELD.height - h) / 2);
+    ctx.fillStyle = PALETTE.panel;
+    roundRect(x, y, w, h, 14);
+    ctx.fill();
+    ctx.strokeStyle = PALETTE.banner;
+    ctx.lineWidth = 1.5;
+    ctx.stroke();
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillStyle = PALETTE.banner;
+    ctx.font = `bold 38px ${FONT}`;
+    ctx.fillText('FULL TIME', FIELD.width / 2, y + 44);
+    ctx.fillStyle = PALETTE.text;
+    ctx.font = `bold 28px ${FONT}`;
+    ctx.fillText(`${home.name}  ${state.score.home} – ${state.score.away}  ${away.name}`, FIELD.width / 2, y + 92);
+    const result = state.score.home > state.score.away
+      ? `${home.name} win the derby!`
+      : state.score.home < state.score.away ? `${away.name} take it — run it back!` : 'All square — a derby draw!';
+    ctx.fillStyle = PALETTE.muted;
+    ctx.font = `17px ${FONT}`;
+    ctx.fillText(result, FIELD.width / 2, y + 124);
+    // Scorers.
+    ctx.textAlign = 'left';
+    ctx.fillStyle = PALETTE.muted;
+    ctx.font = `bold 14px ${FONT}`;
+    ctx.fillText('PENCETAK GOL', x + 36, y + 158);
+    ctx.fillStyle = PALETTE.text;
+    ctx.font = `15px ${FONT}`;
+    if (shown.length === 0) {
+      ctx.fillText('No goals — the keepers won the day.', x + 36, y + 182);
+    } else {
+      shown.forEach((s, i) => {
+        const t = teamOf(state, s.team);
+        ctx.fillStyle = t.colour;
+        ctx.fillText(`${fmtMatchTime(s.at)}  No. ${s.num}`, x + 36, y + 182 + i * 22);
+        ctx.fillStyle = PALETTE.text;
+        ctx.fillText(t.name, x + 190, y + 182 + i * 22);
+      });
+      if (state.scorers.length > shown.length) {
+        ctx.fillStyle = PALETTE.muted;
+        ctx.fillText(`…and ${state.scorers.length - shown.length} more`, x + 36, y + 182 + shown.length * 22);
+      }
+    }
+    // Stats table: one split bar per row — the home share from the left in
+    // the home colour, the away share from the right — with the numbers at
+    // the bar's ends, so nothing ever touches the centred label.
+    const cy = FIELD.width / 2;
+    rows.forEach((row, i) => {
+      const ry = tableY + i * 36;
+      const total = row.hv + row.av;
+      const share = total > 0 ? row.hv / total : 0.5;
+      ctx.fillStyle = PALETTE.muted;
+      ctx.font = `15px ${FONT}`;
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(row.label, cy, ry + 8);
+      const barY = ry + 22; const barW = 240; const barX = cy - barW / 2;
+      ctx.fillStyle = 'rgba(255,255,255,0.12)';
+      ctx.fillRect(barX, barY, barW, 6);
+      ctx.fillStyle = home.colour;
+      ctx.fillRect(barX, barY, barW * share, 6);
+      ctx.fillStyle = away.colour;
+      ctx.fillRect(barX + barW * share, barY, barW * (1 - share), 6);
+      ctx.font = `bold 17px ${FONT}`;
+      ctx.fillStyle = home.colour;
+      ctx.textAlign = 'right';
+      ctx.fillText(`${row.hv}${row.suffix || ''}`, barX - 10, barY + 3);
+      ctx.fillStyle = away.colour;
+      ctx.textAlign = 'left';
+      ctx.fillText(`${row.av}${row.suffix || ''}`, barX + barW + 10, barY + 3);
+    });
+    ctx.fillStyle = PALETTE.text;
+    ctx.font = `bold 18px ${FONT}`;
+    ctx.textAlign = 'center';
+    ctx.fillText('Press Enter to pick a team and play again', FIELD.width / 2, y + h - 52);
+    if (best) {
+      ctx.fillStyle = PALETTE.muted;
+      ctx.font = `15px ${FONT}`;
+      ctx.fillText(`Best home win: ${best}`, FIELD.width / 2, y + h - 26);
+    }
+  }
+
+  /** Wrap one line of 13px text to at most two lines inside maxWidth. */
+  function wrapTwo(text, maxWidth) {
+    ctx.font = `13px ${FONT}`;
+    const words = text.split(' ');
+    const lines = [''];
+    for (const word of words) {
+      const trial = lines[lines.length - 1] ? `${lines[lines.length - 1]} ${word}` : word;
+      if (ctx.measureText(trial).width <= maxWidth || lines[lines.length - 1] === '') {
+        lines[lines.length - 1] = trial;
+      } else if (lines.length < 2) lines.push(word);
+      else lines[1] += ` ${word}`;
+    }
+    return lines.slice(0, 2);
+  }
+
+  /** The team-select screen (game-dna squad-formation, adapted: pick a team,
+   * a shape and a tactic on one screen, over the attract-mode match). The
+   * clickable regions are kept for hit-testing. */
+  function drawSelect(state, sel) {
+    const pick = sel || { team: 0, formation: 0, tactic: 1, row: 0 };
+    selectRegions.length = 0;
+    ctx.fillStyle = 'rgba(8, 20, 13, 0.72)';
+    ctx.fillRect(0, 0, FIELD.width, FIELD.height);
+    const px = 80; const py = 28; const pw = 1120; const ph = 664;
+    ctx.fillStyle = PALETTE.panel;
+    roundRect(px, py, pw, ph, 16);
+    ctx.fill();
+    ctx.strokeStyle = 'rgba(255,255,255,0.25)';
+    ctx.lineWidth = 1.5;
+    ctx.stroke();
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillStyle = PALETTE.banner;
+    ctx.font = `bold 44px ${FONT}`;
+    ctx.fillText('PILIH TIMMU', FIELD.width / 2, py + 52);
+    ctx.fillStyle = PALETTE.muted;
+    ctx.font = `17px ${FONT}`;
+    ctx.fillText('Choose your team, formation and tactics — then kick off', FIELD.width / 2, py + 86);
+
+    // Team cards.
+    const cardW = 256; const cardH = 196; const cardY = py + 112; const gap = 16;
+    TEAMS.forEach((team, i) => {
+      const cx = 104 + i * (cardW + gap);
+      const chosen = pick.team === i;
+      const active = pick.row === 0;
+      ctx.fillStyle = 'rgba(255,255,255,0.06)';
+      roundRect(cx, cardY, cardW, cardH, 12);
+      ctx.fill();
+      ctx.fillStyle = team.colour;
+      ctx.fillRect(cx, cardY, cardW, 8);
+      ctx.strokeStyle = chosen ? PALETTE.banner : (active ? 'rgba(255,255,255,0.45)' : 'rgba(255,255,255,0.18)');
+      ctx.lineWidth = chosen ? 3 : 1.5;
+      roundRect(cx, cardY, cardW, cardH, 12);
+      ctx.stroke();
+      if (chosen) {
+        ctx.fillStyle = PALETTE.banner;
+        ctx.beginPath();
+        ctx.arc(cx + cardW - 20, cardY + 20, 13, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = '#1c2430';
+        ctx.font = `bold 15px ${FONT}`;
+        ctx.fillText('✓', cx + cardW - 20, cardY + 21);
+      }
+      ctx.fillStyle = team.colour;
+      ctx.font = `bold 22px ${FONT}`;
+      ctx.fillText(team.name, cx + cardW / 2, cardY + 42);
+      ctx.fillStyle = PALETTE.muted;
+      ctx.font = `15px ${FONT}`;
+      ctx.fillText(`${team.short} · ${team.style}`, cx + cardW / 2, cardY + 68);
+      const ratings = [['SPD', team.spd], ['ATK', team.atk], ['DEF', team.def]];
+      ratings.forEach(([label, value], r) => {
+        const ry = cardY + 96 + r * 20;
+        ctx.fillStyle = PALETTE.muted;
+        ctx.font = `bold 12px ${FONT}`;
+        ctx.textAlign = 'left';
+        ctx.fillText(label, cx + 18, ry);
+        for (let p = 0; p < 5; p += 1) {
+          ctx.fillStyle = p < value ? team.colour : 'rgba(255,255,255,0.18)';
+          ctx.beginPath();
+          ctx.arc(cx + 58 + p * 20, ry - 1, 5, 0, Math.PI * 2);
+          ctx.fill();
+        }
+      });
+      ctx.textAlign = 'center';
+      ctx.fillStyle = PALETTE.text;
+      const lines = wrapTwo(team.desc, cardW - 28);
+      lines.forEach((line, li) => ctx.fillText(line, cx + cardW / 2, cardY + 164 + li * 16));
+      selectRegions.push({ kind: 'team', index: i, x: cx, y: cardY, w: cardW, h: cardH });
+    });
+
+    // Row highlight helper.
+    function rowBox(y, h) {
+      if (pick.row === 0) return; // the team cards carry their own highlight
+      ctx.strokeStyle = 'rgba(255,209,102,0.7)';
+      ctx.lineWidth = 2;
+      ctx.setLineDash([6, 4]);
+      roundRect(96, y - 8, 1088, h + 16, 10);
+      ctx.stroke();
+      ctx.setLineDash([]);
+    }
+
+    // Formation row, with a mini pitch of the picked shape.
+    const formY = py + 340;
+    ctx.textAlign = 'left';
+    ctx.fillStyle = PALETTE.banner;
+    ctx.font = `bold 16px ${FONT}`;
+    ctx.fillText('FORMASI', 104, formY);
+    FORMATIONS.forEach((form, i) => {
+      const fx = 104 + i * 226; const fw = 210; const fh = 52;
+      const chosen = pick.formation === i;
+      ctx.fillStyle = chosen ? 'rgba(255,209,102,0.16)' : 'rgba(255,255,255,0.06)';
+      roundRect(fx, formY + 12, fw, fh, 10);
+      ctx.fill();
+      ctx.strokeStyle = chosen ? PALETTE.banner : 'rgba(255,255,255,0.25)';
+      ctx.lineWidth = chosen ? 2.5 : 1.5;
+      roundRect(fx, formY + 12, fw, fh, 10);
+      ctx.stroke();
+      ctx.fillStyle = PALETTE.text;
+      ctx.font = `bold 19px ${FONT}`;
+      ctx.textAlign = 'center';
+      ctx.fillText(form.label, fx + fw / 2, formY + 30);
+      ctx.fillStyle = PALETTE.muted;
+      ctx.font = `13px ${FONT}`;
+      ctx.fillText(form.tag, fx + fw / 2, formY + 52);
+      selectRegions.push({ kind: 'formation', index: i, x: fx, y: formY + 12, w: fw, h: fh });
+    });
+    if (pick.row === 1) rowBox(formY, 64);
+    // Mini pitch: the picked shape as dots.
+    const mpX = 806; const mpY = formY - 6; const mpW = 176; const mpH = 92;
+    ctx.fillStyle = '#2c7a44';
+    ctx.fillRect(mpX, mpY, mpW, mpH);
+    ctx.strokeStyle = 'rgba(255,255,255,0.7)';
+    ctx.lineWidth = 1;
+    ctx.strokeRect(mpX, mpY, mpW, mpH);
+    ctx.beginPath();
+    ctx.moveTo(mpX + mpW / 2, mpY);
+    ctx.lineTo(mpX + mpW / 2, mpY + mpH);
+    ctx.stroke();
+    const slots = FORMATIONS[pick.formation].slots;
+    const homeColour = TEAMS[pick.team].colour;
+    for (const slot of slots) {
+      ctx.fillStyle = homeColour;
+      ctx.beginPath();
+      ctx.arc(mpX + 10 + slot.x * (mpW - 20), mpY + 8 + slot.y * (mpH - 16), 7, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.strokeStyle = '#ffffff';
+      ctx.lineWidth = 1.5;
+      ctx.stroke();
+    }
+    ctx.fillStyle = PALETTE.muted;
+    ctx.font = `13px ${FONT}`;
+    ctx.textAlign = 'left';
+    ctx.fillText(FORMATIONS[pick.formation].desc, mpX, mpY + mpH + 18);
+
+    // Tactic row.
+    const tacY = py + 442;
+    ctx.fillStyle = PALETTE.banner;
+    ctx.font = `bold 16px ${FONT}`;
+    ctx.fillText('TAKTIK', 104, tacY);
+    TACTICS.forEach((tac, i) => {
+      const tx = 104 + i * 226; const tw = 210; const th = 52;
+      const chosen = pick.tactic === i;
+      ctx.fillStyle = chosen ? 'rgba(255,209,102,0.16)' : 'rgba(255,255,255,0.06)';
+      roundRect(tx, tacY + 12, tw, th, 10);
+      ctx.fill();
+      ctx.strokeStyle = chosen ? PALETTE.banner : 'rgba(255,255,255,0.25)';
+      ctx.lineWidth = chosen ? 2.5 : 1.5;
+      roundRect(tx, tacY + 12, tw, th, 10);
+      ctx.stroke();
+      ctx.fillStyle = PALETTE.text;
+      ctx.font = `bold 19px ${FONT}`;
+      ctx.textAlign = 'center';
+      ctx.fillText(tac.label, tx + tw / 2, tacY + 38);
+      selectRegions.push({ kind: 'tactic', index: i, x: tx, y: tacY + 12, w: tw, h: th });
+    });
+    if (pick.row === 2) rowBox(tacY, 64);
+    ctx.fillStyle = PALETTE.muted;
+    ctx.font = `14px ${FONT}`;
+    ctx.textAlign = 'left';
+    ctx.fillText(TACTICS[pick.tactic].desc, 806, tacY + 38);
+
+    // Kick-off button.
+    const kbX = (FIELD.width - 320) / 2; const kbY = py + 540; const kbW = 320; const kbH = 58;
+    ctx.fillStyle = pick.row === 3 ? '#ffd166' : '#e8b64c';
+    roundRect(kbX, kbY, kbW, kbH, 12);
+    ctx.fill();
+    if (pick.row === 3) {
+      ctx.strokeStyle = '#ffffff';
+      ctx.lineWidth = 2.5;
+      roundRect(kbX - 4, kbY - 4, kbW + 8, kbH + 8, 14);
+      ctx.stroke();
+    }
+    ctx.fillStyle = '#1c2430';
+    ctx.font = `bold 24px ${FONT}`;
+    ctx.textAlign = 'center';
+    ctx.fillText('KICK OFF', FIELD.width / 2, kbY + kbH / 2 + 1);
+    selectRegions.push({ kind: 'kickoff', index: 0, x: kbX, y: kbY, w: kbW, h: kbH });
+
+    ctx.fillStyle = PALETTE.muted;
+    ctx.font = `15px ${FONT}`;
+    ctx.fillText(`Difficulty: ${DIFFICULTY[state.difficulty].label} — change it on the title screen (1 / 2 / 3)`, FIELD.width / 2, py + 624);
+    ctx.fillStyle = PALETTE.text;
+    ctx.font = `15px ${FONT}`;
+    ctx.fillText('↑ ↓ choose a row  ·  ← → change  ·  Enter confirm  ·  or click', FIELD.width / 2, py + 648);
+  }
+
   function draw(state, screen, best, ui) {
     const uiInfo = ui || {};
     ctx.setTransform(dpr * scale, 0, 0, dpr * scale, dpr * ox, dpr * oy);
@@ -513,7 +916,7 @@ export function createRenderer(canvas) {
     drawGoals(state);
     // Players sorted so the lower ones draw last (a hint of depth).
     const players = state.players.slice().sort((a, b) => a.y - b.y);
-    for (const p of players) drawPlayer(p, screen === SCREEN_PLAY && state.players[state.controlled] === p);
+    for (const p of players) drawPlayer(state, p, screen === SCREEN_PLAY && state.players[state.controlled] === p);
     drawTrail(state.trail);
     drawBall(state.ball);
     drawParticles(state.particles);
@@ -571,7 +974,7 @@ export function createRenderer(canvas) {
       ctx.fillText(`Difficulty: ${DIFFICULTY[uiInfo.difficulty || 'normal'].label}  —  press 1 Amateur · 2 Pro · 3 Legend`, FIELD.width / 2, 392);
       ctx.fillStyle = PALETTE.text;
       ctx.font = `bold 22px ${FONT}`;
-      ctx.fillText('Press Enter or click to kick off', FIELD.width / 2, 420);
+      ctx.fillText('Press Enter or click to pick your team', FIELD.width / 2, 420);
       if (best) {
         ctx.fillStyle = PALETTE.muted;
         ctx.font = `16px ${FONT}`;
@@ -580,10 +983,20 @@ export function createRenderer(canvas) {
       return;
     }
 
+    if (screen === SCREEN_SELECT) {
+      drawSelect(state, uiInfo.select);
+      return;
+    }
+
     drawScoreboard(state);
 
+    if (screen === SCREEN_PLAY) {
+      drawMatchStats(state);
+      drawTicker(state);
+    }
+
     if (state.phase === 'goal' && screen === SCREEN_PLAY) {
-      const scorer = TEAM[state.scorer || 'home'];
+      const scorer = teamOf(state, state.scorer || 'home');
       // Big-banner polish (game-dna big-banner): the GOAL! text slides in from
       // the left over a translucent full-width band, holds, then wipes out as
       // the celebration ends. Progress 0 at the goal, 1 at the resume.
@@ -612,15 +1025,18 @@ export function createRenderer(canvas) {
     if (screen === SCREEN_PAUSED) {
       centrePanel('PAUSED', ['WASD / arrows — move', 'Space — shoot · X — pass · Shift — sprint', 'Press P or Enter to resume'], null);
     } else if (screen === SCREEN_OVER) {
-      const home = state.score.home; const away = state.score.away;
-      const result = home > away ? 'Ember FC win the derby!' : home < away ? 'Azure Rovers take it — run it back!' : 'All square — a derby draw!';
-      centrePanel('FULL TIME', [`${TEAM.home.name}  ${home} – ${away}  ${TEAM.away.name}`, result, 'Press Enter to play again'], PALETTE.banner);
+      drawFullTime(state, best);
     } else if (screen === SCREEN_PLAY) {
-      ctx.fillStyle = 'rgba(244,246,248,0.55)';
-      ctx.font = `13px ${FONT}`;
-      ctx.textAlign = 'left';
-      ctx.textBaseline = 'alphabetic';
-      ctx.fillText('You are Ember FC — the ringed player. Press C to tackle, Space to shoot.', 16, FIELD.height - 12);
+      // The hint line steps aside while the ticker is up — the two share the
+      // foot of the screen and must never print over each other.
+      const tickAge = state.commentary && state.commentary.text ? state.time - state.commentary.born : Infinity;
+      if (tickAge < 0 || tickAge > COMMENTARY.hold) {
+        ctx.fillStyle = 'rgba(244,246,248,0.55)';
+        ctx.font = `13px ${FONT}`;
+        ctx.textAlign = 'left';
+        ctx.textBaseline = 'alphabetic';
+        ctx.fillText(`You are ${teamOf(state, 'home').name} — the ringed player. Press C to tackle, Space to shoot.`, 16, FIELD.height - 12);
+      }
     }
 
     // Milestone toasts, last, after the HUD — never on the title screen,
@@ -631,6 +1047,13 @@ export function createRenderer(canvas) {
   return {
     draw,
     toLogical,
+    /** Which team-select region (if any) a logical point lands on. */
+    hitSelect(x, y) {
+      for (const r of selectRegions) {
+        if (x >= r.x && x <= r.x + r.w && y >= r.y && y <= r.y + r.h) return { kind: r.kind, index: r.index };
+      }
+      return null;
+    },
     /** Trauma-based shake: the biggest recent hit wins, then it decays. */
     shake(mag) {
       if (mag > shakeAmp) {

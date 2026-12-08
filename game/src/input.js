@@ -26,6 +26,12 @@ export function createInput(canvas, toLogical) {
   let chargeStart = 0; // performance.now() when the hold began, 0 when not held
   let shootCharge = SHOT.minCharge; // power of the last released shot, 0..1
   let difficultyPick = null; // 'easy' | 'normal' | 'hard' when 1/2/3 is pressed
+  /** Team-select navigation: queued 'up' | 'down' | 'left' | 'right' edges. */
+  let menuKeys = [];
+  /** Team-select quick pick: 1..4 pressed on the select screen. */
+  let digitPick = null;
+  /** Last pointer-down position, in logical coordinates (for click hit tests). */
+  let clickPos = null;
 
   function chargePower() {
     if (!chargeStart) return 0;
@@ -41,7 +47,16 @@ export function createInput(canvas, toLogical) {
 
   function key(e, down) {
     if (MOVE_KEYS[e.code]) {
-      if (down) held.add(e.code); else held.delete(e.code);
+      if (down) {
+        held.add(e.code);
+        // Arrow edges also steer the team-select screen (not a held direction).
+        if (!e.repeat) {
+          if (e.code === 'ArrowUp') menuKeys.push('up');
+          else if (e.code === 'ArrowDown') menuKeys.push('down');
+          else if (e.code === 'ArrowLeft') menuKeys.push('left');
+          else if (e.code === 'ArrowRight') menuKeys.push('right');
+        }
+      } else held.delete(e.code);
       e.preventDefault();
       return;
     }
@@ -61,9 +76,10 @@ export function createInput(canvas, toLogical) {
     else if (e.code === 'Enter') { actions |= ACTION_CONFIRM; }
     else if (e.code === 'KeyP' || e.code === 'Escape') { actions |= ACTION_PAUSE; }
     else if (e.code === 'KeyM') { actions |= ACTION_MUTE; }
-    else if (e.code === 'Digit1') { difficultyPick = 'easy'; }
-    else if (e.code === 'Digit2') { difficultyPick = 'normal'; }
-    else if (e.code === 'Digit3') { difficultyPick = 'hard'; }
+    else if (e.code === 'Digit1') { difficultyPick = 'easy'; digitPick = 1; }
+    else if (e.code === 'Digit2') { difficultyPick = 'normal'; digitPick = 2; }
+    else if (e.code === 'Digit3') { difficultyPick = 'hard'; digitPick = 3; }
+    else if (e.code === 'Digit4') { digitPick = 4; }
   }
   window.addEventListener('keydown', (e) => key(e, true));
   window.addEventListener('keyup', (e) => key(e, false));
@@ -75,6 +91,7 @@ export function createInput(canvas, toLogical) {
   canvas.addEventListener('pointermove', trackPointer);
   canvas.addEventListener('pointerdown', (e) => {
     trackPointer(e);
+    clickPos = pointer ? { x: pointer.x, y: pointer.y } : null;
     shootCharge = 0.5; // a click is a quick shot, not a charged one
     actions |= ACTION_CONFIRM | ACTION_SHOOT;
   });
@@ -96,7 +113,21 @@ export function createInput(canvas, toLogical) {
     /** Power of the last released shot, 0..1 (read with the shoot action). */
     shootCharge() { return shootCharge; },
     /** Difficulty picked with 1/2/3, once — null when nothing was picked. */
-    takeDifficulty() { const d = difficultyPick; difficultyPick = null; return d; },
+    takeDifficulty() {
+      const d = difficultyPick;
+      difficultyPick = null; digitPick = null;
+      return d;
+    },
+    /** Team quick-pick 1..4 on the select screen, once — null when none. */
+    takeDigit() {
+      const d = digitPick;
+      digitPick = null; difficultyPick = null;
+      return d;
+    },
+    /** Queued arrow-key edges for the team-select screen, once. */
+    takeMenu() { const m = menuKeys; menuKeys = []; return m; },
+    /** Last click position, once — null when nothing was clicked. */
+    takeClick() { const c = clickPos; clickPos = null; return c; },
     takeActions() {
       const taken = actions;
       actions = 0;
