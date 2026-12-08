@@ -56,6 +56,12 @@ export function stageShot(name, world) {
       s.ball.vx = 200; s.ball.vy = 0;
       world.step(SAMPLE, null);
     }
+    // Freeze mid-celebration, not on the first frame: the GOAL! banner slides in
+    // over the first 0.26 s, so a first-frame freeze would show an empty band.
+    // Advance ~0.8 s into the 2.6 s celebration — banner fully in, confetti spread.
+    for (let i = 0; i < Math.floor(0.8 / SAMPLE) && world.state.phase === 'goal'; i += 1) {
+      world.step(SAMPLE, null);
+    }
     return { screen: SCREEN_PLAY, best: '' };
   }
   if (name === 'end') {

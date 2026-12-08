@@ -49,11 +49,31 @@ export const BALL = {
 
 /** Charge-shot tuning: holding shoot builds power over CHARGE_TIME seconds. */
 export const SHOT = {
-  minPower: 420,
-  maxPower: 780,
+  minPower: 500,
+  maxPower: 860,
   chargeTime: 0.6,
   /** A tap still leaves with at least this much charge (0..1). */
   minCharge: 0.32,
+};
+
+/** Tackle duel (Touchline, smallest working version): a lunge at the carrier. */
+export const TACKLE = {
+  /** How close the tackler must get to the ball to win it, px. */
+  range: 24,
+  /** Burst speed during the lunge, px/s. */
+  lungeSpeed: 440,
+  /** How long the lunge lasts, seconds. */
+  lungeTime: 0.2,
+  /** Seconds before the next attempt. */
+  cooldown: 2.2,
+  /** Slow time after a missed tackle, seconds. */
+  stumbleTime: 0.45,
+  /** Speed multiplier while stumbling. */
+  stumbleSlow: 0.55,
+  /** How hard the ball pops loose on a steal, px/s. */
+  stealPop: 430,
+  /** Chance a lunge that reaches the ball actually wins it (timing). */
+  stealChance: 0.45,
 };
 
 /** Game-feel tuning (game-dna: shake, hit-stop, flash). */
@@ -75,13 +95,13 @@ export const FEEL = {
  * chasers: how many outfielders press the ball at once.
  */
 export const DIFFICULTY = {
-  easy: { label: 'Amateur', speed: 0.9, decide: 0.28, aim: 46, shootRange: 340, press: 0.85, gkPredict: 0.10, chasers: 2 },
-  normal: { label: 'Pro', speed: 0.98, decide: 0.24, aim: 30, shootRange: 350, press: 0.9, gkPredict: 0.22, chasers: 2 },
-  hard: { label: 'Legend', speed: 1.05, decide: 0.17, aim: 18, shootRange: 400, press: 1.05, gkPredict: 0.35, chasers: 3 },
+  easy: { label: 'Amateur', speed: 0.92, decide: 0.28, aim: 42, shootRange: 340, press: 0.85, gkPredict: 0.18, chasers: 2 },
+  normal: { label: 'Pro', speed: 0.98, decide: 0.24, aim: 28, shootRange: 420, press: 0.9, gkPredict: 0.08, chasers: 2 },
+  hard: { label: 'Legend', speed: 1.03, decide: 0.17, aim: 21, shootRange: 400, press: 1.05, gkPredict: 0.30, chasers: 3 },
 };
 
 /** The player's own team-mates play at a fixed, competent level. */
-export const ALLY_SKILL = { speed: 0.99, decide: 0.22, aim: 28, shootRange: 350, press: 0.92, gkPredict: 0.22, chasers: 2 };
+export const ALLY_SKILL = { speed: 0.99, decide: 0.22, aim: 28, shootRange: 420, press: 0.92, gkPredict: 0.12, chasers: 2 };
 
 export const TEAM = {
   home: { name: 'Ember FC', short: 'EMB', colour: '#ff6b35', dark: '#c73e1d', trim: '#ffd166' },

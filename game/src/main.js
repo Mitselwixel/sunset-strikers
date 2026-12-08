@@ -8,7 +8,7 @@
 import { BEST_KEY, DIFFICULTY, FEEL, STEP } from './config.js';
 import { createRandom } from './random.js';
 import { createWorld, EVENT_GOAL, EVENT_KICK, EVENT_OVER, EVENT_SAVE, EVENT_WHISTLE } from './world.js';
-import { ACTION_CONFIRM, ACTION_MUTE, ACTION_PASS, ACTION_PAUSE, ACTION_SHOOT, createInput } from './input.js';
+import { ACTION_CONFIRM, ACTION_MUTE, ACTION_PASS, ACTION_PAUSE, ACTION_SHOOT, ACTION_TACKLE, createInput } from './input.js';
 import { createAudio } from './audio.js';
 import { createRenderer, SCREEN_OVER, SCREEN_PAUSED, SCREEN_PLAY, SCREEN_TITLE } from './render.js';
 import { stageShot } from './shots.js';
@@ -166,11 +166,12 @@ function runGame() {
           sprint: input.sprint(),
           shoot: Boolean(actions & ACTION_SHOOT),
           pass: Boolean(actions & ACTION_PASS),
+          tackle: Boolean(actions & ACTION_TACKLE),
           charge: input.shootCharge(),
           aimX: pointer ? pointer.x : undefined,
           aimY: pointer ? pointer.y : undefined,
         };
-        actions &= ~(ACTION_SHOOT | ACTION_PASS);
+        actions &= ~(ACTION_SHOOT | ACTION_PASS | ACTION_TACKLE);
         const events = world.step(STEP, frameInput);
         handleEvents(events);
         accumulator -= STEP;

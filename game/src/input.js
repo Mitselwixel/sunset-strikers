@@ -7,6 +7,7 @@ export const ACTION_PAUSE = 2;
 export const ACTION_SHOOT = 4;
 export const ACTION_PASS = 8;
 export const ACTION_MUTE = 16;
+export const ACTION_TACKLE = 32;
 
 import { SHOT } from './config.js';
 
@@ -56,6 +57,7 @@ export function createInput(canvas, toLogical) {
     }
     if (!down) return;
     if (e.code === 'KeyX' || e.code === 'KeyK') { actions |= ACTION_PASS; }
+    else if (e.code === 'KeyC') { actions |= ACTION_TACKLE; }
     else if (e.code === 'Enter') { actions |= ACTION_CONFIRM; }
     else if (e.code === 'KeyP' || e.code === 'Escape') { actions |= ACTION_PAUSE; }
     else if (e.code === 'KeyM') { actions |= ACTION_MUTE; }
