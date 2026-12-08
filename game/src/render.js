@@ -148,29 +148,16 @@ export function createRenderer(canvas) {
     drawBlob(x + 40 * s, y - 52 * s - bounce, s * 0.62, time + 1, cheer);
   }
 
-  function drawCareerStrip(raw, x, y, w) {
-    const c = normalizeCareer(raw);
-    const stripG = ctx.createLinearGradient(x, y, x + w, y);
-    stripG.addColorStop(0, '#ffd16626'); stripG.addColorStop(0.55, '#ffffff0d'); stripG.addColorStop(1, '#37b6a826');
-    fill(stripG); fillRound(x, y, w, 40, 9);
-    stroke('#ffd16673'); lw(1); ctx.stroke(); align('left');
-    fill(PALETTE.banner); font(13, 1); text('CAREER CABINET', x + 14, y + 21);
-    fill(PALETTE.text); font(14, 1);
-    text(c.matches
-      ? `${c.matches} played · ${c.wins}W ${c.draws}D ${c.losses}L · ${c.gf}–${c.ga} goals · ${c.cups} cup${c.cups === 1 ? '' : 's'} · ${c.cleanSheets} clean sheets`
-      : 'First cup run — badges saved between visits', x + 150, y + 21);
-    BADGES.forEach((badge, i) => {
-      const bx = x + w - 350 + i * 62;
-      const owned = c.badges.includes(badge.id);
-      fill(owned ? GOLD : '#ffffff24'); disc(bx, y + 11, 10);
-      fill(owned ? '#1c2430' : PALETTE.muted); font(10, 1); align();
-      text(badge.mark, bx, y + 12);
-      fill(owned ? PALETTE.banner : PALETTE.muted); font(9, 1);
-      const label = 'FIRST WIN|CLEAN SHEET|HAT- TRICK|COME BACK|FAIR PLAY|CUP CHAMPION'.split('|')[i].split(' ');
-      text(label[0], bx, y + 25); text(label[1], bx, y + 35);
-    });
-    align('left');
-  }
+  function drawCareerStrip(raw,x,y,w){const c=normalizeCareer(raw),g=ctx.createLinearGradient(x,y,x+w,y);
+    g.addColorStop(0,'#ffd16626');g.addColorStop(.55,'#ffffff0d');g.addColorStop(1,'#37b6a826');
+    fill(g);fillRound(x,y,w,40,9);stroke('#ffd16673');lw(1);ctx.stroke();align('left');
+    fill(PALETTE.banner);font(13,1);text('CAREER CABINET',x+14,y+21);fill(PALETTE.text);font(14,1);
+    text(c.matches?`${c.matches} played · ${c.wins}W ${c.draws}D ${c.losses}L · ${c.gf}–${c.ga} goals · ${c.cups} cup${c.cups===1?'':'s'} · ${c.cleanSheets} clean sheets`:'First cup run — badges saved between visits',x+150,y+21);
+    BADGES.forEach((badge,i)=>{const bx=x+w-352+i*62,owned=c.badges.includes(badge.id);
+      fill(owned?GOLD:'#ffffff24');disc(bx,y+11,11);fill(owned?'#1c2430':PALETTE.muted);font(11,1);align();
+      text(badge.mark,bx,y+12);fill(owned?PALETTE.banner:PALETTE.muted);font(10,1);
+      const label='FIRST WIN|CLEAN SHEET|HAT- TRICK|COME BACK|FAIR PLAY|CUP CHAMPION'.split('|')[i].split(' ');
+      text(label[0],bx,y+26);text(label[1],bx,y+37);});align('left');}
 
   function drawStands(time, excite, venue) {
     const v = venueOf(venue);
@@ -725,25 +712,19 @@ export function createRenderer(canvas) {
     else rect(barX + barW / 2 + (barW / 2) * swing, 98, (barW / 2) * -swing, 8);
     fill('#ffffff'); rect(barX + barW / 2 - 1, 96, 2, 12);
     fill(PALETTE.banner); font(11, 1); align('right');
-    const skills = (side) => [...state.players, ...(state.departed || [])].filter((p) => p.team === side).reduce((n, p) => n + (p.stats.skills || 0), 0);
-    text(`${teamOf(state, 'home').short} WIN ${winPct}% · SKILLS ${skills('home')}–${skills('away')}`, 316, 102);
+    const skills=(side)=>[...state.players,...(state.departed||[])].filter(p=>p.team===side).reduce((n,p)=>n+(p.stats.skills||0),0);
+    const counter=state.counter&&state.time<state.counter.until;
+    text(`${teamOf(state, 'home').short} WIN ${winPct}% · ${counter ? 'COUNTER!' : `SKILLS ${skills('home')}–${skills('away')}`}`, 316, 102);
   }
 
-  function drawTicker(state) {
-    const line = state.commentary;
-    if (!line || !line.text) return;
-    const age = state.time - line.born;
-    if (age < 0 || age > COMMENTARY.hold) return;
-    const slide = age < 0.25 ? (1 - easeOutCubic(age / 0.25)) * 48 : 0;
-    const fade = Math.min(1, age / 0.12) * Math.min(1, (COMMENTARY.hold - age) / 0.4);
-    ctx.save(); ctx.globalAlpha = Math.max(0, fade); ctx.translate(-slide, 0);
-    fill('#08140df5'); fillRound(16, 682, 1248, 24, 8);
-    fill(teamOf(state, 'home').colour); rect(72, 682, 4, 24);
-    fill(PALETTE.banner); fillRound(16, 682, 56, 24, 8);
-    fill('#1c2430'); font(12, 1); align(); text('LIVE', 44, 694.5);
-    fill(PALETTE.text); font(15); align('left'); text(line.text, 84, 694.5);
-    ctx.restore();
-  }
+  function drawTicker(state){const line=state.commentary;if(!line?.text)return;
+    const age=state.time-line.born;if(age<0||age>COMMENTARY.hold)return;
+    const slide=0,fade=Math.min(1,.85+age/.12)*Math.min(1,(COMMENTARY.hold-age)/.25);
+    ctx.save();ctx.globalAlpha=Math.max(0,fade);ctx.translate(-slide,0);
+    fill('#08140df8');fillRound(16,678,1028,30,9);stroke('#ffd16666');lw(1);ctx.stroke();
+    fill(teamOf(state,'home').colour);rect(76,678,4,30);fill(PALETTE.banner);fillRound(16,678,60,30,9);
+    fill('#1c2430');font(13,1);align();text('LIVE',46,694);
+    fill(PALETTE.text);font(16,1);align('left');text(line.text,90,694);ctx.restore();}
 
   function fmtMatchTime(seconds) { const s = Math.max(0, Math.floor(seconds));
     return `${Math.floor(s / 60)}'${String(s % 60).padStart(2, '0')}"`; }

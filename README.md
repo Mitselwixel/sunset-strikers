@@ -50,7 +50,7 @@ burst past a defender with an **E skill flick** — beat him cleanly and it
 is a nutmeg, with stamina cost and cooldown; AI carriers use the same move,
 labelled on screen when it lands — switch player, tackle, sprint
 on a stamina meter (a crisp three-pass chain restores a little stamina and
-momentum), and use a two-player bench
+momentum; intercepting a pass launches a brief counterattack speed surge), and use a two-player bench
 (B brings on fresh legs for your tiredest outfielder, with a fourth-official
 board; the opposition substitutes too). Take real restarts —
 throw-ins, corners and goal kicks with an aim arrow. A referee shadows play:

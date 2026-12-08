@@ -18,7 +18,7 @@ export const TRAIL = {life:0.22,minSpeed:350,maxPoints:14,width:7}; export const
 export const TOAST = {hold:2.8,slide:0.26,fade:0.3,width:300}; export const BARK = {cooldown:4,callChance:0.25,shoutLife:1.8,callLife:1.2};
 export const DIFFICULTY = {easy:{label:'Amateur',speed:0.92,decide:0.28,aim:42,shootRange:340,press:0.85,gkPredict:0.18,chasers:2},
   normal:{label:'Pro',speed:0.98,decide:0.24,aim:28,shootRange:420,press:0.9,gkPredict:0.08,chasers:2},
-  hard:{label:'Legend',speed:1.02,decide:0.17,aim:23,shootRange:400,press:1.02,gkPredict:0.26,chasers:3}};
+  hard:{label:'Legend',speed:1.005,decide:0.18,aim:25,shootRange:400,press:1,gkPredict:0.24,chasers:3}};
 export const ALLY_SKILL = {speed:0.99,decide:0.22,aim:28,shootRange:420,press:0.92,gkPredict:0.12,chasers:2};
 export const TEAM = {home:{name:'Ember FC', short:'EMB', colour:'#ff6b35', dark:'#c73e1d', trim:'#ffd166'},
   away:{name:'Azure Rovers', short:'AZR', colour:'#2f7de1', dark:'#1b4f9c', trim:'#aee2ff',
@@ -48,22 +48,21 @@ export const FORMATIONS = [{id:'442', label:'2-2', tag:'Balanced', desc:'Two def
 export const TACTICS = [{id:'attacking',label:'Attacking',desc:'Players push up, shots fly earlier.',ahead:260,shootP:0.85,rangeMul:1.15},
   {id:'balanced',label:'Balanced',desc:'Hold the shape, pick the moment.',ahead:190,shootP:0.75,rangeMul:1},
   {id:'defensive',label:'Defensive',desc:'Stay compact, shoot only when sure.',ahead:120,shootP:0.6,rangeMul:0.85}];
-export const COMMENTARY = {hold:3.5};
-export const PALETTE = {line:'#ffffffd9',net:'#ffffff8c',post:'#f4f6f8',ball:'#f8f9fa',ballPanel:'#22262b',
+export const COMMENTARY={hold:3.5};
+export const PALETTE={line:'#ffffffd9',net:'#ffffff8c',post:'#f4f6f8',ball:'#f8f9fa',ballPanel:'#22262b',
   text:'#f4f6f8',muted:'#b9c4b0',panel:'#0a1a12d1',banner:'#ffd166',shadow:'#00000047',standDark:'#0d1f14'};
-export function playerRating(p) { const s=p.stats||{}; let raw=6;
-  const weights={goals:1.05,onTarget:0.22,xg:0.45,passes:0.04,tackles:0.18,saves:0.35,skills:0.14,fouls:-0.14,cards:-0.7};
-  for(const k in weights)raw+=(s[k]||0)*weights[k]; return Math.max(4,Math.min(10,raw)); }
-export const FONT = 'system-ui, -apple-system, "Segoe UI", sans-serif';
-export const BEST_KEY = 'sunset-strikers.best'; export const CUP_KEY = 'sunset-strikers.cup';
-export const CAREER_KEY = 'sunset-strikers.career';
-export const BADGES = [{id:'first-win', label:'First Win', mark:'★'}, {id:'clean-sheet', label:'Clean Sheet', mark:'◆'},
-  {id:'hat-trick', label:'Hat-Trick', mark:'⚽'}, {id:'comeback', label:'Comeback', mark:'↺'},
-  {id:'fair-play', label:'Fair Play', mark:'♥'}, {id:'cup-champion', label:'Cup Champion', mark:'♛'}];
-export function blankCareer() {return {matches:0,wins:0,draws:0,losses:0,gf:0,ga:0,cups:0,cleanSheets:0,badges:[]}; }
-export function normalizeCareer(raw) {
-  const c = blankCareer(); if (!raw || typeof raw !== 'object') return c;
-  for (const k of Object.keys(c)) if (k !== 'badges') c[k] = Math.max(0, Math.floor(Number(raw[k]) || 0));
+export function playerRating(p){const s=p.stats||{};let raw=6;
+  const weights={goals:1.05,onTarget:.22,xg:.45,passes:.04,tackles:.18,saves:.35,skills:.14,fouls:-.14,cards:-.7};
+  for(const k in weights)raw+=(s[k]||0)*weights[k];return Math.max(4,Math.min(10,raw));}
+export const FONT='system-ui,-apple-system,"Segoe UI",sans-serif';
+export const BEST_KEY='sunset-strikers.best';export const CUP_KEY='sunset-strikers.cup';
+export const CAREER_KEY='sunset-strikers.career';
+export const BADGES=[{id:'first-win',label:'First Win',mark:'★'},{id:'clean-sheet',label:'Clean Sheet',mark:'◆'},
+  {id:'hat-trick',label:'Hat-Trick',mark:'⚽'},{id:'comeback',label:'Comeback',mark:'↺'},
+  {id:'fair-play',label:'Fair Play',mark:'♥'},{id:'cup-champion',label:'Cup Champion',mark:'♛'}];
+export function blankCareer(){return{matches:0,wins:0,draws:0,losses:0,gf:0,ga:0,cups:0,cleanSheets:0,badges:[]};}
+export function normalizeCareer(raw){const c=blankCareer();if(!raw||typeof raw!=='object')return c;
+  for(const k of Object.keys(c))if(k!=='badges')c[k]=Math.max(0,Math.floor(Number(raw[k])||0));
   const valid = new Set(BADGES.map((b) => b.id));
   c.badges = [...new Set(Array.isArray(raw.badges) ? raw.badges.filter((id) => valid.has(id)) : [])];
   return c; }

@@ -39,7 +39,7 @@ export function createWorld(random, options) {
     passChain:{team:null, n:0}, notedHalf:false, trail:[], toasts:[], barks:[], barkCd:0,
     wasBehind:pair(false),
     benches:{home:homeTeam.squad.slice(5), away:TEAM.away.squad.slice(5)},
-    subsUsed:pair(0), departed:[], subBoard:null, skillFx:null,
+    subsUsed:pair(0), departed:[], subBoard:null, skillFx:null, counter:null,
   };
   const barkRandom = createRandom(987654321);
   for (let t = 0; t < 2; t += 1) {
@@ -136,7 +136,7 @@ export function createWorld(random, options) {
       p.skillCd = 0; p.booked = false; p.sentOff = false; }
     assignNames(); state.shots.home = 0; state.shots.away = 0;
     for (const key of Object.keys(state.stats)) { state.stats[key].home = 0; state.stats[key].away = 0; }
-    state.shotMap.length = 0; state.momentum.fill(0); state.scorers.length = 0; state.moments.length = 0; state.departed.length = 0; state.skillFx = null;
+    state.shotMap.length = 0; state.momentum.fill(0); state.scorers.length = 0; state.moments.length = 0; state.departed.length = 0; state.skillFx = null; state.counter = null;
     state.passFlight = null; state.shotFlight = null; state.lastShot = null;
     state.passChain.team = null; state.passChain.n = 0; state.notedHalf = false;
     placeTeams('home'); selectControlled();
@@ -638,8 +638,9 @@ export function createWorld(random, options) {
     const pressSprint = p.role !== 'GK' && p.chase && dBall < 120 && Math.abs(p.x - myGoalX) > 150;
     const moving = Math.hypot(p.vx, p.vy) > 60; const staminaMul = staminaStep(p, dt, pressSprint, moving);
     const gkSlow = p.role === 'GK' ? 0.88 : 1;
+    const counterBoost=p.hasBall&&state.counter?.team===p.team&&state.time<state.counter.until?1.05:1;
     const speed = p.role === 'GK' ? PLAYER.speed * skill.speed * gkSlow * staminaMul
-      : PLAYER.speed * 0.94 * carry * chaseBoost * skill.speed * stumbleSlow * staminaMul * (pressSprint ? 1.08 : 1);
+      : PLAYER.speed * 0.94 * carry * chaseBoost * skill.speed * stumbleSlow * staminaMul * counterBoost * (pressSprint ? 1.08 : 1);
     steer(p, p.tx ?? p.homeX, p.ty ?? p.homeY, speed, dt); return 0;
   }
 
@@ -785,7 +786,9 @@ export function createWorld(random, options) {
               if (state.passChain.n === 3) {
                 pushCommentary(`Crisp passing from ${teamInfo(state,p.team).name}!`);state.passChain.n=0;p.stamina=Math.min(STAMINA.max,p.stamina+8);addMomentum(p.team,0.18);
               }
-            } else if (state.passFlight) { state.passChain.team = null; state.passChain.n = 0; }
+            }else if(state.passFlight){state.passChain.team=null;state.passChain.n=0;
+              if(p.role!=='GK'&&!state.passFlight.setpiece&&(p.team==='home'?p.x<640:p.x>640)){state.counter={team:p.team,until:state.time+2.2};
+                addMomentum(p.team,.2);pushCommentary(`Intercepted by ${p.name} — counterattack!`);}}
             state.passFlight = null; state.shotFlight = null; if (p.team === 'home' && p.role !== 'GK') selectControlled();
             if (p.role !== 'GK' && state.barkCd <= 0 && barkRandom() < BARK.callChance) {
               pushBark(state.players.indexOf(p), 'Mine!', BARK.callLife); state.barkCd = BARK.cooldown;
