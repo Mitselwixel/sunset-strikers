@@ -1,14 +1,8 @@
-// Every tuning number and colour in one place. The pitch is a fixed 1280x720 logical
-// area; the renderer scales it to the window, so no rule below depends on screen size.
-// Sunset Strikers: 5-a-side Sunset Cup soccer — pick a team, win three ties.
-
+// Tuning/colours; fixed 1280x720 logical pitch, renderer scales it.
 export const FIELD = { width: 1280, height: 720 };
-
 export const PITCH = { x: 70, y: 96, width: 1140, height: 556 };
 export const GOAL = { mouth: 150, depth: 30, post: 5 };
-
 export const STEP = 1 / 60;
-
 export const MATCH_SECONDS = 120;
 export const CELEBRATION_SECONDS = 2.6;
 
@@ -138,7 +132,7 @@ export const BARK = {
   callLife: 1.2,
 };
 
-// Difficulty moves only the opposition; the picked team plays at its own skill.
+// Difficulty moves only the opposition.
 export const DIFFICULTY = {
   easy: { label: 'Amateur', speed: 0.92, decide: 0.28, aim: 42, shootRange: 340, press: 0.85, gkPredict: 0.18, chasers: 2 },
   normal: { label: 'Pro', speed: 0.98, decide: 0.24, aim: 28, shootRange: 420, press: 0.9, gkPredict: 0.08, chasers: 2 },

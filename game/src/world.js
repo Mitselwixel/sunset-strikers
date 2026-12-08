@@ -1,10 +1,7 @@
-// The game's rules and state, with no drawing and no browser in it: two 5-a-side
-// teams, a ball with real physics, goal detection, a match clock and kickoffs.
-// step() advances one fixed step and returns what happened as bit flags, so the caller
-// can react (sound, banner) without the world knowing about screens or sound.
-// Nothing here allocates after createWorld returns.
+// Rules/state only (no drawing/browser): 5-a-side, ball physics, goals, clock.
+// step() returns event bit flags; nothing allocates after createWorld returns.
 
-import { ANALYTICS, BALL, BARK, CELEBRATION_SECONDS, COMMENTARY, CUP_ROUNDS, DIFFICULTY, FIELD, FORMATION, FORMATIONS, GOAL, MATCH_SECONDS, PITCH, PLAYER, SETPIECE, SHOT, STAMINA, TACKLE, TACTICS, TEAM, TEAMS, TIMES, TOAST, TRAIL, WEATHERS } from './config.js';
+import { ANALYTICS, BALL, BARK, CELEBRATION_SECONDS, CUP_ROUNDS, DIFFICULTY, FORMATION, FORMATIONS, GOAL, MATCH_SECONDS, PITCH, PLAYER, SETPIECE, SHOT, STAMINA, TACKLE, TACTICS, TEAM, TEAMS, TIMES, TOAST, TRAIL } from './config.js';
 import { createRandom } from './random.js';
 
 export const EVENT_GOAL = 1;
@@ -18,7 +15,6 @@ const MAX_PARTICLES = 240;
 function clamp(v, lo, hi) { return v < lo ? lo : v > hi ? hi : v; }
 function dist(ax, ay, bx, by) { const dx = bx - ax; const dy = by - ay; return Math.sqrt(dx * dx + dy * dy); }
 
-/** Where a formation slot sits on the pitch for the team attacking the given side. */
 function slotPos(state, team, idx, out) {
   const slot = state.slots[team][idx];
   const fx = team === 'home' ? slot.x : 1 - slot.x;
@@ -27,7 +23,6 @@ function slotPos(state, team, idx, out) {
   return out;
 }
 
-/** A side's identity for toasts, commentary and banners. */
 function teamInfo(state, team) {
   return team === 'home' ? state.homeTeam : (state.awayTeam || TEAM.away);
 }
@@ -45,21 +40,15 @@ export function createWorld(random, options) {
   const state = {
     players: [],
     ball: { x: 0, y: 0, vx: 0, vy: 0, z: 0, vz: 0, spin: 0, squash: 0 },
-    /** Net wobble after a goal: which net ('left' | 'right') and its amplitude 0..1. */
     netSide: null,
     netAmp: 0,
     difficulty,
-    /** The picked home team: its skill only ever moves the home side. */
     homeTeam,
-    /** The Sunset Cup opponent for this stage (Azure Rovers in the quarter-final). */
     awayTeam: TEAM.away,
-    /** Sunset Cup stage: quarter-final, semi-final or final. */
     cup: { ...CUP_ROUNDS[0], round: 0 },
-    /** Formation slots per side: the away side always plays the default shape. */
     slots: { home: formation.slots, away: FORMATION },
-    /** The home team's tactic (game-dna tactic-rules, one rule per side). */
     tactic,
-    /** Home always plays at its team's skill; the dial only moves the opposition. */
+    // Difficulty dial moves only the opposition.
     skill: { home: homeTeam.skill, away: DIFFICULTY[difficulty] || DIFFICULTY.normal },
     score: { home: 0, away: 0 },
     clock: MATCH_SECONDS,
@@ -67,24 +56,17 @@ export function createWorld(random, options) {
     goalTimer: 0,
     scorer: null, // 'home' | 'away' | null
     scorerPlayer: -1,
-    /** The team that last touched the ball ('home' | 'away' | null): decides
-     * who a throw-in, corner or goal kick goes to. */
+    // Last touch decides restart possession.
     lastTouch: null,
     lastTouchPlayer: -1,
-    /** The venue: time of day ('day' | 'sunset' | 'night') and rain. */
     venue: { time: 'sunset', rain: false },
-    /** A restart in progress: { kind, team, taker, aim, timer, label } or null. */
     setpiece: null,
-    /** The set piece stepBall just found, consumed by step(). */
     pendingSet: null,
-    /** Set-piece grace: the taker index ignored by the trap/deflect check
-     * right after a restart kick, and how long that lasts. */
+    // Set-piece grace: taker ignored by trap/deflect briefly after restart.
     graceTaker: -1, graceTimer: 0,
     setpieceChain: 0, lastSetpieceClock: 999,
-    /** Position-buffer replay: the last 5 s of frames (players + ball +
-     * score + shots), played back after a goal, render-only. */
+    // Last 5 s of frames for render-only goal replay.
     replayBuf: [],
-    /** The frame the replay is showing, or null outside the replay phase. */
     replayFrame: null,
     replayIdx: 0,
     replayTimer: 0,
@@ -93,49 +75,32 @@ export function createWorld(random, options) {
     particles: [],
     time: 0,
     shots: { home: 0, away: 0 },
-    /** Match statistics, counted from play, never estimated (HUD + full time). */
     stats: {
       shotsOnTarget: { home: 0, away: 0 },
       passes: { home: 0, away: 0 },
       passAttempts: { home: 0, away: 0 },
       tackles: { home: 0, away: 0 },
       saves: { home: 0, away: 0 },
-      /** Expected goals, priced from each shot's distance and angle. */
       xg: { home: 0, away: 0 },
-      /** Seconds each side held the ball (possession % is the split). */
       possession: { home: 0, away: 0 },
     },
-    /** Every shot's location and xG, for the full-time shot map. */
     shotMap: [],
-    /** Signed momentum in five-second bins: positive is home pressure. */
+    // Signed momentum bins: positive = home pressure.
     momentum: new Array(ANALYTICS.momentumBins).fill(0),
-    /** Scorers in order: {team, player, num, name, at, xg}. */
     scorers: [],
-    /** Live commentary ticker: {text, born}; the renderer shows it while fresh. */
     commentary: { text: '', born: -99 },
-    /** A pass in flight: {team, born} — a same-team trap counts it complete. */
     passFlight: null,
-    /** A shot in flight: {team, born} — a goal, save or post counts it on target. */
     shotFlight: null,
     lastShot: null,
-    /** Consecutive completed passes by one team (for the passing commentary). */
     passChain: { team: null, n: 0 },
-    /** The one-minute commentary has fired. */
     notedHalf: false,
-    /** Ribbon trail (game-dna ribbon-trails): recent ball positions, oldest
-     * first; drawn tapered and fading by the renderer. Cleared on kickoff. */
     trail: [],
-    /** Milestone toasts (game-dna toasts): {title, sub, colour, born}. */
     toasts: [],
-    /** Bark bubbles (game-dna bark-bubbles): {player, text, born, life}. */
     barks: [],
-    /** Seconds until another "Mine!" call may fire. */
     barkCd: 0,
-    /** A team that trailed at any point: taking the lead later is a comeback. */
     wasBehind: { home: false, away: false },
   };
-  // Bark decisions run on their own seeded stream, never the match random:
-  // a shout must never change a result (game-dna bark-bubbles rule).
+  // Barks use their own seeded stream: a shout must never change a result.
   const barkRandom = createRandom(987654321);
   for (let t = 0; t < 2; t += 1) {
     const team = t === 0 ? 'home' : 'away';
@@ -148,8 +113,6 @@ export function createWorld(random, options) {
         kickCooldown: 0, decideIn: random() * 0.15, hasBall: false,
         tackleCd: 0, tackleIn: 0, lungeX: 1, lungeY: 0, stumble: 0, wantTackle: false,
         homeX: 0, homeY: 0,
-        /** Stamina (game-dna stamina-rest, adapted): 0..100, drained by
-         * sprinting and lunging, refilled by not sprinting. */
         stamina: STAMINA.max,
       });
     }
@@ -181,7 +144,7 @@ export function createWorld(random, options) {
     state.momentum[bin] += team === 'home' ? value : -value;
   }
 
-  /** xG from the shooter's distance and the angle subtended by the goal. */
+  // xG from distance + angle subtended by goal.
   function expectedGoals(p) {
     const gx = attackX(p.team); const gy = goalCentreY();
     const a1 = Math.atan2(gy - GOAL.mouth / 2 - p.y, gx - p.x);
@@ -203,7 +166,6 @@ export function createWorld(random, options) {
     if (point) point.onTarget = true;
   }
 
-  /** Full-time Match Centre: pass accuracy and the highest-rated player. */
   function matchCentre() {
     const passAccuracy = {};
     for (const team of ['home', 'away']) {
@@ -229,16 +191,14 @@ export function createWorld(random, options) {
     const tmp = { x: 0, y: 0 };
     for (const p of state.players) {
       slotPos(state, p.team, p.num - 1, tmp);
-      // The role comes from the side's formation slots, so a picked shape
-      // (3-5-2's three defenders, 4-3-3's midfielders) really plays that way.
+      // Role from formation slots, so picked shape really plays that way.
       p.role = state.slots[p.team][p.num - 1].role;
       p.x = tmp.x; p.y = tmp.y; p.vx = 0; p.vy = 0; p.hasBall = false; p.kickCooldown = 0;
       p.tackleCd = 0; p.tackleIn = 0; p.stumble = 0;
       p.homeX = tmp.x; p.homeY = tmp.y;
       p.facing = p.team === 'home' ? 0 : Math.PI;
     }
-    // Kickoff: the kicking team's nearest forward takes the ball at the centre spot.
-    // A teleported ball leaves no trail across the pitch (ribbon-trails: clear).
+    // Kickoff forward takes centre ball; clear trail (teleported ball).
     state.trail.length = 0;
     const b = state.ball;
     b.x = PITCH.x + PITCH.width / 2; b.y = PITCH.y + PITCH.height / 2;
@@ -269,8 +229,7 @@ export function createWorld(random, options) {
     state.barkCd = 0;
     state.wasBehind.home = false; state.wasBehind.away = false;
     state.time = 0;
-    // A fresh match starts every player on full stamina (the venue survives
-    // a reset: the picked time of day and weather carry into the new match).
+    // Full stamina on reset; venue survives into the new match.
     for (const p of state.players) { p.stamina = STAMINA.max; p.stats = blankPlayerStats(); }
     assignNames();
     state.shots.home = 0; state.shots.away = 0;
@@ -292,16 +251,12 @@ export function createWorld(random, options) {
     pushCommentary(`Kick-off! ${state.homeTeam.name} vs ${state.awayTeam.name} in the Sunset Cup ${state.cup.label}.`);
   }
 
-  /** Live commentary ticker (game-dna dialogue-box, adapted): a line is set,
-   * shown while fresh and never waits for input. Deterministic — no random
-   * call here, so a line can never change a result. */
+  // Commentary: deterministic (no random), so it can never change a result.
   function pushCommentary(text) {
     state.commentary = { text, born: state.time };
   }
 
-  /** Where a restart aims by default: a throw-in or goal kick goes to the
-   * team-mate nearest the upfield point, a corner goes into the penalty spot.
-   * The taker (or the AI) may rotate the aim from there. */
+  // Default restart aim (taker/AI may rotate it).
   function defaultSetAim(kind, team, takerIdx) {
     const gy = goalCentreY();
     const gx = attackX(team);
@@ -311,11 +266,8 @@ export function createWorld(random, options) {
       return Math.atan2(gy - state.ball.y, px - state.ball.x);
     }
     if (kind === 'throw-in' || kind === 'goal-kick') {
-      // A throw-in and a goal kick are restarts, not free attacking passes:
-      // they go to the team-mate nearest the middle of the pitch, so the ball
-      // comes infield. Aiming at the most advanced mate manufactured a chance
-      // on every restart (18 goals in 10 matches); aiming at the nearest
-      // mate kept the ball on the touchline and chained 84 throw-ins a match.
+      // Restart to mate nearest midfield: most-advanced manufactured chances
+      // (18 goals/10 matches); nearest chained 84 throw-ins/match.
       const cx = PITCH.x + PITCH.width / 2;
       let best = null; let bestD = Infinity;
       for (let i = 0; i < state.players.length; i += 1) {
@@ -327,8 +279,6 @@ export function createWorld(random, options) {
       if (best) return Math.atan2(best.y - state.ball.y, best.x - state.ball.x);
       return Math.atan2(gy - state.ball.y, gx - state.ball.x);
     }
-    // Fallback: upfield, to the team-mate nearest the point three quarters
-    // up the pitch.
     const tx = PITCH.x + PITCH.width * (team === 'home' ? 0.75 : 0.25);
     let best = null; let bestD = Infinity;
     for (let i = 0; i < state.players.length; i += 1) {
@@ -341,16 +291,13 @@ export function createWorld(random, options) {
     return Math.atan2(gy - state.ball.y, gx - state.ball.x);
   }
 
-  /** Start a restart after the ball left the field: the taker teleports to
-   * the spot, takes the ball, and the match waits for the aim + the kick.
-   * The clock is stopped, like a goal celebration. */
+  // Start restart: taker to spot, clock stopped while aiming.
   function startSetpiece(spec) {
     const { kind, team, x, y } = spec;
     const taker = nearestPlayer(team, x, y, kind === 'goal-kick' ? false : true);
     const takerIdx = state.players.indexOf(taker);
-    // Normally everyone keeps their feet. But if restarts chain in the same
-    // packed area, reset the shape: without that break, the same bodies can
-    // deflect throw-ins back out for minutes of stopped clock.
+    // Chained restarts in one packed area: reset shape or bodies deflect
+    // throw-ins back out for minutes of stopped clock.
     state.setpieceChain = state.lastSetpieceClock - state.clock < 6 ? state.setpieceChain + 1 : 1;
     state.lastSetpieceClock = state.clock;
     const resetShape = state.setpieceChain >= 8;
@@ -365,12 +312,8 @@ export function createWorld(random, options) {
       p.vx = 0; p.vy = 0;
     }
     const b = state.ball;
-    // The ball goes on the spot; the taker stands behind it, opposite the
-    // aim, so the restart never bounces off the taker's own body. A restart
-    // pass flies at ~420 px/s and deflects off any player in its path
-    // (trapSpeed is 240), so a taker standing in front of the ball — the old
-    // throw-in placed him 22 px inside the line, dead in the pass's way —
-    // sent the ball straight back out and restarted forever.
+    // Taker behind ball, opposite aim: restart pass (~420px/s > trapSpeed
+    // 240) deflects off anyone in path; in front = bounce out, restart loop.
     const aim = defaultSetAim(kind, team, takerIdx);
     b.x = x; b.y = y;
     taker.x = x - Math.cos(aim) * 34;
@@ -391,8 +334,6 @@ export function createWorld(random, options) {
     pushCommentary(`${state.setpiece.label} for ${teamInfo(state, team).name}!`);
   }
 
-  /** Execute the restart the taker aimed at: a throw-in is a soft lifted
-   * pass, a corner or goal kick is a hard lifted kick. Then play resumes. */
   function executeSetpiece() {
     const sp = state.setpiece;
     if (!sp) return 0;
@@ -400,9 +341,7 @@ export function createWorld(random, options) {
     const dx = Math.cos(sp.aim); const dy = Math.sin(sp.aim);
     let ev = 0;
     if (sp.kind === 'throw-in') {
-      // A throw-in is a controlled restart to a named receiver, softer than
-      // an open-play pass so it can actually be taken instead of deflecting
-      // straight back out and chaining throw-ins.
+      // Throw-in: soft, to a named receiver, so it can be taken (not deflect out).
       let receiver = -1; let bestScore = -Infinity;
       for (let i = 0; i < state.players.length; i += 1) {
         const mate = state.players[i];
@@ -421,10 +360,8 @@ export function createWorld(random, options) {
     } else ev = kickBall(taker, dx, dy, PLAYER.shotPower * 0.8, SETPIECE.lift, 0, 'setpiece');
     state.phase = 'play';
     state.setpiece = null;
-    // Grace (0.3 s): the taker is ignored by the trap/deflect check right
-    // after the kick. The taker stood off the pitch behind the ball, and the
-    // pitch clamp pulls them back in on the first play step — without the
-    // grace they can land in the pass's path and deflect it back out.
+    // Grace 0.3s: pitch clamp pulls taker back in; without it they may land
+    // in the pass path and deflect it out.
     state.graceTaker = sp.taker;
     state.graceTimer = 0.3;
     return ev;

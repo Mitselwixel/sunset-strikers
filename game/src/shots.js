@@ -1,10 +1,5 @@
-// The screenshot scenes behind ?shot=menu|play|goal|end. Each one plays the
-// real rules forward from a fresh world, both teams steered by the same AI
-// that plays the game. If a simulated match does not produce the frame the
-// shot needs (a home attack, a home goal, a home cup-final win), the next
-// simulated match is tried — the frame is always a real match state, never
-// hand-placed players or invented statistics, and the same seed always
-// gives the same frame.
+// ?shot scenes: simulate real AI matches until the needed frame occurs;
+// never hand-placed, same seed gives same frame.
 
 import { PITCH, STEP, nextCupRound } from './config.js';
 import { SCREEN_OVER, SCREEN_PLAY, SCREEN_SELECT } from './render.js';
@@ -13,8 +8,7 @@ const MENU_SECONDS = 6;
 const MAX_MATCHES = 80;
 const MAX_STEPS_PER_MATCH = 24000;
 
-/** Play simulated matches under `selection` until `until(state)` is true.
- * Returns true when the frame was found. */
+// Simulate under `selection` until `until(state)`; true if found.
 function search(world, selection, until) {
   world.setSelection(selection);
   for (let match = 0; match < MAX_MATCHES; match += 1) {

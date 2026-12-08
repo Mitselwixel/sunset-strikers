@@ -1,5 +1,4 @@
-// A small seeded random number generator (mulberry32): the same seed gives the same
-// match, which is what makes the screenshot scenes repeatable.
+// Seeded RNG (mulberry32): same seed, same match.
 
 export function createRandom(seed) {
   let a = seed | 0;

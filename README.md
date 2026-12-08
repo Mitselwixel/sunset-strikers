@@ -13,8 +13,10 @@ Game" bounty.
 then the final. Win to advance, draw to replay the tie, lose and the run ends.
 The cup stage is saved between visits, each round brings a different named
 opponent, and lifting the trophy starts a fresh cup. Matches last two minutes
-under a sunset sky (or day / night, clear / rain — your pick), in front of a
-bouncing crowd, with real ball physics: friction, spin and Magnus curve,
+under a sunset sky (or day / night, clear / rain — your pick), in a floodlit
+broadcast stadium with tiered crowds and LED hoardings. Procedurally animated
+footballers sprint, lean, tackle and celebrate in striped or sashed kits, with
+real ball physics: friction, spin and Magnus curve,
 squash-and-stretch, predictive goalkeepers, and an AI side that dribbles,
 passes, presses and shoots.
 

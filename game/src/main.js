@@ -1,10 +1,5 @@
-// Boot and the one loop: input is read every frame, the world advances in fixed 1/60 s
-// steps (several in a slow frame, none in a fast one), and the renderer paints what is
-// there. The game moves between four screens: title, play, paused and full time. On the
-// title screen the match plays itself as an attract mode.
-//
-// ?seed=N fixes the match. ?shot=menu|play|goal|end (with &seed=N) stages that scene
-// instead of running the loop, paints it twice and sets window.__shotReady for a screenshot.
+// Boot/loop: fixed 1/60 steps; title is attract mode.
+// ?seed=N fixes match; ?shot=menu|play|goal|end stages a scene, sets __shotReady.
 import { BEST_KEY, CUP_KEY, CUP_ROUNDS, DIFFICULTY, FEEL, FORMATIONS, STEP, TACTICS, TEAMS, TIMES, WEATHERS, nextCupRound } from './config.js';
 import { createRandom } from './random.js';
 import { createWorld, EVENT_GOAL, EVENT_KICK, EVENT_OVER, EVENT_SAVE, EVENT_WHISTLE } from './world.js';
@@ -13,21 +8,17 @@ import { createAudio } from './audio.js';
 import { createRenderer, SCREEN_OVER, SCREEN_PAUSED, SCREEN_PLAY, SCREEN_SELECT, SCREEN_TITLE } from './render.js';
 import { stageShot } from './shots.js';
 
-/** The longest frame the loop catches up on; a longer stall (a hidden tab) is dropped. */
-const MAX_FRAME = 0.25;
-
+const MAX_FRAME = 0.25; // longer stalls (hidden tab) are dropped
 const params = new URLSearchParams(window.location.search);
 const shot = params.get('shot');
 const seedParam = Number.parseInt(params.get('seed') ?? '', 10);
 const seed = Number.isInteger(seedParam) ? seedParam : Math.floor(Math.random() * 4294967296);
-
 const canvas = document.getElementById('game');
 const status = document.getElementById('status');
 let difficulty = 'normal';
 let world = createWorld(createRandom(seed), { difficulty });
 const renderer = createRenderer(canvas);
 const audio = createAudio();
-
 function readBest() {
   try {
     return window.localStorage.getItem(BEST_KEY) ?? '';
@@ -35,15 +26,13 @@ function readBest() {
     return '';
   }
 }
-
 function saveBest(value) {
   try {
     window.localStorage.setItem(BEST_KEY, value);
   } catch {
-    // Storage can be off (private windows): the best result then lasts this visit only.
+    // Storage off: lasts this visit only.
   }
 }
-
 function readCup() {
   try {
     const round = Number.parseInt(window.localStorage.getItem(CUP_KEY) ?? '', 10);
@@ -52,12 +41,11 @@ function readCup() {
     return 0;
   }
 }
-
 function saveCup(round) {
   try {
     window.localStorage.setItem(CUP_KEY, String(round));
   } catch {
-    // Storage can be off: the cup run then lasts this visit only.
+    // Storage off: cup lasts this visit only.
   }
 }
 

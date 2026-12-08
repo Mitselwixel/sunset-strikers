@@ -1,6 +1,4 @@
-// Synthesised sound effects, all WebAudio, no audio files: a kick thump, a referee's
-// whistle, a goal cheer (filtered noise swelling like a crowd), a UI click and a soft
-// bounce tick. Nothing is created until the first user gesture unlocks audio.
+// WebAudio SFX, no files; created only after first user gesture.
 
 export function createAudio() {
   let ctx = null;
@@ -65,11 +63,8 @@ export function createAudio() {
     unlock() { ensure(); },
     toggleMute() { muted = !muted; return muted; },
     isMuted() { return muted; },
-    /** A boot hitting the ball. */
     kick() { tone(140, 0.12, 'sine', 0.5, 55); noise(0.06, 0.12, 900); },
-    /** A soft tick when the ball hits a post or the boards. */
     bounce() { tone(320, 0.05, 'triangle', 0.12, 200); },
-    /** The referee's whistle: one blast, or two short + one long for full time. */
     whistle(fullTime) {
       tone(2350, 0.22, 'square', 0.1);
       tone(2480, 0.22, 'square', 0.07);

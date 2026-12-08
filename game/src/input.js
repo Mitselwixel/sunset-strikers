@@ -1,6 +1,4 @@
-// Keyboard and pointer input. Held keys give a steering direction; one-shot presses
-// (start or restart, pause, shoot, pass) are queued as bit flags and taken once by the
-// loop, so a press between two frames is never lost and never counted twice.
+// Input: held keys steer; one-shot presses queue as bit flags, taken once.
 
 export const ACTION_CONFIRM = 1;
 export const ACTION_PAUSE = 2;
@@ -23,17 +21,14 @@ const MOVE_KEYS = {
 export function createInput(canvas, toLogical) {
   const held = new Set();
   let actions = 0;
-  let pointer = null; // {x, y} in logical pitch coordinates, or null
-  // Charge shot (Touchline): holding shoot builds power over SHOT.chargeTime.
-  let chargeStart = 0; // performance.now() when the hold began, 0 when not held
-  let shootCharge = SHOT.minCharge; // power of the last released shot, 0..1
-  let difficultyPick = null; // 'easy' | 'normal' | 'hard' when 1/2/3 is pressed
-  /** Team-select navigation: queued 'up' | 'down' | 'left' | 'right' edges. */
-  let menuKeys = [];
-  /** Team-select quick pick: 1..4 pressed on the select screen. */
-  let digitPick = null;
-  /** Last pointer-down position, in logical coordinates (for click hit tests). */
-  let clickPos = null;
+  let pointer = null; // logical {x, y} or null
+  // Charge shot: holding shoot builds power over SHOT.chargeTime.
+  let chargeStart = 0; // hold start, 0 when not held
+  let shootCharge = SHOT.minCharge; // last released power, 0..1
+  let difficultyPick = null; // from 1/2/3
+  let menuKeys = []; // queued select-screen arrow edges
+  let digitPick = null; // select-screen 1..4
+  let clickPos = null; // last pointer-down, logical
 
   function chargePower() {
     if (!chargeStart) return 0;
