@@ -50,8 +50,8 @@ rough lunges are whistled as fouls, with defensive walls at free kicks,
 penalties from the spot, yellow/red cards and sendings-off. Goals bring confetti, a
 named-scorer banner, crowd eruption and a render-only replay. A broadcast
 camera tracks the ball and pushes in for dead balls, goals and replays, while
-a live radar minimap keeps every player in view; carrier nameplates identify
-the danger man, and a synthesised crowd bed runs under whistles, card stings
+a live radar minimap keeps every player in view; nameplates identify the
+controlled player and the ball carrier, and a synthesised crowd bed runs under whistles, card stings
 and save reactions.
 The live HUD
 tracks shots, expected goals (xG), fouls, possession, momentum, win probability
@@ -90,7 +90,7 @@ code.
 | P / Esc | Pause / resume |
 | M | Mute |
 | Enter / Space / X / V (replay) | Skip the goal replay |
-| Enter (full time) | Next cup tie — pick a team and play again |
+| Enter (full time) | Continue the cup — next tie, replay a draw, restart after a loss, or start a new cup as champions |
 
 ## Layout
 

@@ -278,7 +278,7 @@ function runGame() {
     }
     const st = world.state;
     const view = st.phase === 'replay' && st.replayFrame
-      ? { ...st, players: st.replayFrame.players, referee: st.replayFrame.referee, ball: st.replayFrame.ball, score: st.replayFrame.score, shots: st.replayFrame.shots, clock: st.replayFrame.clock, trail: [] }
+      ? { ...st, players: st.replayFrame.players, referee: st.replayFrame.referee, ball: st.replayFrame.ball, score: st.replayFrame.score, shots: st.replayFrame.shots, stats: st.replayFrame.stats, momentum: st.replayFrame.momentum, clock: st.replayFrame.clock, trail: [] }
       : st;
     renderer.draw(view, screen, best, { charge: input.charge(), difficulty, select: selection, cupResult, career, newBadges });
   }

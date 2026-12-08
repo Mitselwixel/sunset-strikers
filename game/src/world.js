@@ -482,11 +482,13 @@ export function createWorld(random, options) {
   function recordReplayFrame() {
     const buf = state.replayBuf;
     buf.push({
-      players: state.players.map((p) => ({ x: p.x, y: p.y, facing: p.facing, team: p.team, num: p.num, shirt: p.shirt, role: p.role, crouch: p.crouch || 0, stamina: p.stamina, name: p.name, booked: p.booked, sentOff: p.sentOff })),
+      players: state.players.map((p) => ({ x: p.x, y: p.y, vx: p.vx, vy: p.vy, facing: p.facing, team: p.team, num: p.num, shirt: p.shirt, role: p.role, crouch: p.crouch || 0, stamina: p.stamina, name: p.name, booked: p.booked, sentOff: p.sentOff })),
       referee: { ...state.referee },
       ball: { x: state.ball.x, y: state.ball.y, z: state.ball.z, vx: state.ball.vx, vy: state.ball.vy },
       score: { home: state.score.home, away: state.score.away },
       shots: { home: state.shots.home, away: state.shots.away },
+      stats: { xg: { ...state.stats.xg }, fouls: { ...state.stats.fouls }, possession: { ...state.stats.possession } },
+      momentum: [...state.momentum],
       clock: state.clock,
     });
     if (buf.length > 300) buf.shift();

@@ -16,7 +16,7 @@ function teamOf(state, side) {
 function easeOutCubic(t) { return 1 - Math.pow(1 - t, 3); }
 
 function fmtClock(seconds) {
-  const s = Math.max(0, Math.ceil(seconds));
+  const s = Math.max(0, Math.floor(seconds));
   return `${String(Math.floor(s / 60)).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}`;
 }
 
@@ -28,6 +28,7 @@ export function createRenderer(canvas) {
   let shakeLen = 0;
   let flashFrames = 0;
   let cam = null; let camZoom = 1;
+  const camY = (y, screenY) => (cam ? Math.max(y, cam.y + (screenY - 360) / camZoom) : y);
   const selectRegions = [];
 
   const crowd = [];
@@ -594,7 +595,7 @@ export function createRenderer(canvas) {
       const anchorX = p.x;
       const top = p.y - PLAYER.radius - 34;
       const cx = Math.max(w / 2 + 8, Math.min(FIELD.width - w / 2 - 8, anchorX));
-      const cy = Math.max(h / 2 + 4, top - h - 8);
+      const cy = camY(Math.max(h / 2 + 4, top - h - 8), 128);
       ctx.save();
       ctx.globalAlpha = alpha;
       ctx.translate(cx, cy + h / 2);
@@ -622,7 +623,7 @@ export function createRenderer(canvas) {
   function drawSubBoard(state) {
     const board = state.subBoard;
     if (!board || state.time - board.born > 4) return;
-    const x = FIELD.width - 356; const y = FIELD.height - 96;
+    const x = 16; const y = 118;
     ctx.save();
     ctx.globalAlpha = Math.min(1, (4 - (state.time - board.born)) / 0.5);
     fill(PALETTE.panel);
@@ -736,7 +737,8 @@ export function createRenderer(canvas) {
       stroke('rgba(255,255,255,0.75)');
       lw(2);
       ctx.setLineDash([6, 6]);
-      ctx.beginPath(); ctx.arc(b.x, b.y, 92, 0, Math.PI * 2); ctx.stroke();
+      const dir = sp.team === 'home' ? 0 : Math.PI;
+      ctx.beginPath(); ctx.arc(b.x, b.y, 92, dir - 0.85, dir + 0.85); ctx.stroke();
       ctx.setLineDash([]);
     }
     const ax = Math.cos(sp.aim); const ay = Math.sin(sp.aim);
@@ -898,20 +900,20 @@ export function createRenderer(canvas) {
     ctx.save();
     ctx.globalAlpha = Math.max(0, fade);
     ctx.translate(-slide, 0);
-    fill(PALETTE.panel);
-    roundRect(16, 676, 1248, 24, 8);
+    fill('rgba(8, 20, 13, 0.96)');
+    roundRect(16, 682, 1248, 24, 8);
     ctx.fill();
     fill(PALETTE.banner);
-    roundRect(16, 676, 56, 24, 8);
+    roundRect(16, 682, 56, 24, 8);
     ctx.fill();
     fill('#1c2430');
     font(12, 1);
     align('center');
-    text('LIVE', 44, 688.5);
+    text('LIVE', 44, 694.5);
     fill(PALETTE.text);
     font(15);
     align('left');
-    text(line.text, 84, 688.5);
+    text(line.text, 84, 694.5);
     ctx.restore();
   }
 
@@ -947,7 +949,7 @@ export function createRenderer(canvas) {
     }
     const w = 1000; const h = 648;
     const x = (FIELD.width - w) / 2; const y = 36;
-    panel(x, y, w, h, 14, PALETTE.panel, PALETTE.banner);
+    panel(x, y, w, h, 14, 'rgba(8, 20, 13, 0.97)', PALETTE.banner);
     align('center');
     fill(PALETTE.banner);
     font(36, 1);
@@ -987,12 +989,12 @@ export function createRenderer(canvas) {
         font(15, 1);
         text(`${fmtMatchTime(s.at)}  ${s.name || `No. ${s.num}`}`, leftX, y + 182 + i * 22);
         fill(PALETTE.muted);
-        ctx.font = `13px ${FONT}`;
+        font(13);
         text(`${t.short} · xG ${s.xg.toFixed(2)}`, leftX + 170, y + 182 + i * 22);
       });
       if (state.scorers.length > shown.length) {
         fill(PALETTE.muted);
-        ctx.font = `14px ${FONT}`;
+        font(14);
         text(`…and ${state.scorers.length - shown.length} more`, leftX, y + 182 + shown.length * 22);
       }
     }
@@ -1009,13 +1011,13 @@ export function createRenderer(canvas) {
       fill(PALETTE.muted);
       font(14);
       const ms = motm.stats;
-      text(`${mt.short} · ${ms.goals}G · ${ms.onTarget} on target · ${ms.saves} saves`, leftX + 16, motmY + 76);
+      text(`${mt.short} · ${ms.goals}G · ${ms.onTarget} on target · ${ms.saves ? `${ms.saves} saves` : `${ms.tackles} tackles`}`, leftX + 16, motmY + 76);
     }
     const momY = y + 462;
     fill(PALETTE.muted);
     font(14, 1);
     text('MOMENTUM', leftX, momY);
-    const momX = leftX; const momW = 272; const momH = 92; const momTop = momY + 14;
+    const momX = leftX; const momW = 272; const momH = 80; const momTop = momY + 14;
     fill('rgba(255,255,255,0.06)');
     rect(momX, momTop, momW, momH);
     stroke('rgba(255,255,255,0.35)');
@@ -1044,12 +1046,12 @@ export function createRenderer(canvas) {
     font(14, 1);
     text('MATCH CENTRE', centreX, y + 156);
     rows.forEach((row, i) => {
-      const ry = y + 182 + i * 46;
+      const ry = y + 182 + i * 43;
       const total = row.hv + row.av;
       const share = total > 0 ? row.hv / total : 0.5;
       const fmt = row.fmt || ((v) => `${v}${row.suffix || ''}`);
       fill(PALETTE.muted);
-      ctx.font = `15px ${FONT}`;
+      font(15);
       align('center');
       text(row.label, centreX, ry);
       const barW = 220; const barX = centreX - barW / 2; const barY = ry + 14;
@@ -1059,7 +1061,7 @@ export function createRenderer(canvas) {
       rect(barX, barY, barW * share, 7);
       fill(away.colour);
       rect(barX + barW * share, barY, barW * (1 - share), 7);
-      ctx.font = `bold 17px ${FONT}`;
+      font(17, 1);
       fill(home.colour);
       align('right');
       text(fmt(row.hv, 'home'), barX - 10, barY + 3);
@@ -1071,7 +1073,7 @@ export function createRenderer(canvas) {
     const mapX = x + 700; const mapY = y + 176; const mapW = 264; const mapH = 330;
     align('left');
     fill(PALETTE.muted);
-    ctx.font = `bold 14px ${FONT}`;
+    font(14, 1);
     text('SHOT MAP', mapX, y + 156);
     fill('#2c7a44');
     rect(mapX, mapY, mapW, mapH);
@@ -1110,11 +1112,11 @@ export function createRenderer(canvas) {
       }
     }
     fill(PALETTE.muted);
-    ctx.font = `13px ${FONT}`;
+    font(13);
     text('Bigger dot = better chance (xG)', mapX, mapY + mapH + 18);
-    text('White ring = goal', mapX, mapY + mapH + 38);
+    text('Ring = on target · bright ring = goal', mapX, mapY + mapH + 38);
     fill(home.colour);
-    ctx.font = `bold 14px ${FONT}`;
+    font(14, 1);
     text(`● ${home.name}`, mapX, mapY + mapH + 58);
     fill(away.colour);
     text(`● ${away.name}`, mapX, mapY + mapH + 78);
@@ -1124,23 +1126,26 @@ export function createRenderer(canvas) {
       fill('#1c2430');
       roundRect(FIELD.width / 2 - 190, y + 574, 380, 20, 10); ctx.fill();
       fill(PALETTE.banner);
-      ctx.font = `bold 12px ${FONT}`; align('center');
+      font(12, 1); align('center');
       text(`NEW BADGE${newBadges.length > 1 ? 'S' : ''}: ${newBadges.map((id) => BADGES.find((b) => b.id === id)?.label).join(' · ')}`, FIELD.width / 2, y + 585);
     }
     fill(PALETTE.text);
-    ctx.font = `bold 17px ${FONT}`;
+    font(17, 1);
     align('center');
-    text('Press Enter for the next cup tie', FIELD.width / 2, y + h - 7);
+    text(cupResult?.champion ? 'Press Enter to start a new cup'
+      : cupResult?.outcome === 'advanced' ? 'Press Enter for the next cup tie'
+        : cupResult?.outcome === 'draw' ? 'Press Enter to replay the tie'
+          : 'Press Enter to restart the cup', FIELD.width / 2, y + h - 14);
     if (best) {
       fill(PALETTE.muted);
-      ctx.font = `14px ${FONT}`;
+      font(14);
       align('right');
-      text(`Best home win: ${best}`, x + w - 24, y + h - 7);
+      text(`Best home win: ${best}`, x + w - 24, y + h - 14);
     }
   }
 
   function wrapTwo(text, maxWidth) {
-    ctx.font = `13px ${FONT}`;
+    font(13);
     const words = text.split(' ');
     const lines = [''];
     for (const word of words) {
@@ -1159,16 +1164,16 @@ export function createRenderer(canvas) {
     fill('rgba(8, 20, 13, 0.72)');
     rect(0, 0, FIELD.width, FIELD.height);
     const px = 80; const py = 28; const pw = 1120; const ph = 664;
-    panel(px, py, pw, ph, 16);
+    panel(px, py, pw, ph, 16, 'rgba(8, 20, 13, 0.94)');
     align('center');
     ctx.textBaseline = 'middle';
     fill(PALETTE.banner);
-    ctx.font = `bold 42px ${FONT}`;
+    font(42, 1);
     text('SUNSET CUP — CHOOSE YOUR TEAM', FIELD.width / 2, py + 42);
     fill(PALETTE.muted);
-    ctx.font = `17px ${FONT}`;
+    font(17);
     const cupRound = pick.cupRound ?? (state.cup ? state.cup.round : 0);
-    text(`${CUP_ROUNDS[cupRound].label}: ${TEAMS[pick.team].name} vs ${teamOf(state, 'away').name} — win to advance, draw to replay`, FIELD.width / 2, py + 72);
+    text(`${CUP_ROUNDS[cupRound].label}: ${TEAMS[pick.team].name} vs ${teamOf(state, 'away').name} — ${cupRound === 2 ? 'win to lift the cup' : 'win to advance'}, draw to replay`, FIELD.width / 2, py + 72);
     CUP_ROUNDS.forEach((round, i) => {
       const bx = FIELD.width / 2 - 270 + i * 184; const bw = 168; const bh = 26; const by = py + 88;
       const current = i === cupRound;
@@ -1181,7 +1186,7 @@ export function createRenderer(canvas) {
       roundRect(bx, by, bw, bh, 8);
       ctx.stroke();
       fill(current ? PALETTE.banner : PALETTE.muted);
-      ctx.font = `bold 14px ${FONT}`;
+      font(14, 1);
       text(`${done ? '✓ ' : ''}${round.label.toUpperCase()}`, bx + bw / 2, by + bh / 2 + 1);
       if (i < CUP_ROUNDS.length - 1) {
         fill(PALETTE.muted);
@@ -1209,20 +1214,20 @@ export function createRenderer(canvas) {
         ctx.arc(cx + cardW - 20, cardY + 20, 13, 0, Math.PI * 2);
         ctx.fill();
         fill('#1c2430');
-        ctx.font = `bold 15px ${FONT}`;
+        font(15, 1);
         text('✓', cx + cardW - 20, cardY + 21);
       }
       fill(team.colour);
-      ctx.font = `bold 22px ${FONT}`;
+      font(22, 1);
       text(team.name, cx + cardW / 2, cardY + 42);
       fill(PALETTE.muted);
-      ctx.font = `15px ${FONT}`;
+      font(15);
       text(`${team.short} · ${team.style}`, cx + cardW / 2, cardY + 68);
       const ratings = [['SPD', team.spd], ['ATK', team.atk], ['DEF', team.def]];
       ratings.forEach(([label, value], r) => {
         const ry = cardY + 96 + r * 20;
         fill(PALETTE.muted);
-        ctx.font = `bold 12px ${FONT}`;
+        font(12, 1);
         align('left');
         text(label, cx + 18, ry);
         for (let p = 0; p < 5; p += 1) {
@@ -1258,7 +1263,7 @@ export function createRenderer(canvas) {
       ctx.font = `bold ${h < 30 ? 15 : 19}px ${FONT}`;
       text(label, x + w / 2, y + (sub ? 18 : h / 2 + 1));
       if (sub) {
-        fill(PALETTE.muted); ctx.font = `13px ${FONT}`;
+        fill(PALETTE.muted); font(13);
         text(sub, x + w / 2, y + 40);
       }
       selectRegions.push({ kind, index: i, x, y, w, h });
@@ -1271,7 +1276,7 @@ export function createRenderer(canvas) {
     const formY = py + 340;
     align('left');
     fill(PALETTE.banner);
-    ctx.font = `bold 16px ${FONT}`;
+    font(16, 1);
     text('FORMATION', 104, formY);
     FORMATIONS.forEach((form, i) => {
       optionBox('formation', i, 104 + i * 226, formY + 12, 210, 52, pick.formation === i, form.label, form.tag);
@@ -1299,39 +1304,39 @@ export function createRenderer(canvas) {
       ctx.stroke();
     }
     fill(PALETTE.muted);
-    ctx.font = `13px ${FONT}`;
+    font(13);
     align('left');
     text(FORMATIONS[pick.formation].desc, mpX, mpY + mpH + 18);
 
     const tacY = py + 442;
     fill(PALETTE.banner);
-    ctx.font = `bold 16px ${FONT}`;
+    font(16, 1);
     text('TACTIC', 104, tacY);
     TACTICS.forEach((tac, i) => {
       optionBox('tactic', i, 104 + i * 226, tacY + 12, 210, 52, pick.tactic === i, tac.label);
     });
     if (pick.row === 2) rowBox(tacY, 64);
     fill(PALETTE.muted);
-    ctx.font = `14px ${FONT}`;
+    font(14);
     align('left');
     text(TACTICS[pick.tactic].desc, 806, tacY + 38);
 
     const venY = py + 512;
     const timeIdx = pick.time ?? 1; const rainIdx = pick.rain ?? 0;
     fill(PALETTE.banner);
-    ctx.font = `bold 16px ${FONT}`;
+    font(16, 1);
     align('left');
     text('TIME', 104, venY + 12);
     TIMES.forEach((t, i) => optionBox('time', i, 180 + i * 84, venY, 76, 24, timeIdx === i, t.label));
     if (pick.row === 3) focusBox(172, venY - 6, 268);
     fill(PALETTE.banner);
-    ctx.font = `bold 16px ${FONT}`;
+    font(16, 1);
     align('left');
     text('WEATHER', 462, venY + 12);
     WEATHERS.forEach((w, i) => optionBox('rain', i, 546 + i * 84, venY, 76, 24, rainIdx === i, w.label));
     if (pick.row === 4) focusBox(538, venY - 6, 184);
     fill(PALETTE.muted);
-    ctx.font = `13px ${FONT}`;
+    font(13);
     align('left');
     text(`${TIMES[timeIdx].label} · ${WEATHERS[rainIdx].label}`, 716, venY + 12);
 
@@ -1347,16 +1352,16 @@ export function createRenderer(canvas) {
       ctx.stroke();
     }
     fill('#1c2430');
-    ctx.font = `bold 24px ${FONT}`;
+    font(24, 1);
     align('center');
     text('KICK OFF', FIELD.width / 2, kbY + kbH / 2 + 1);
     selectRegions.push({ kind: 'kickoff', index: 0, x: kbX, y: kbY, w: kbW, h: kbH });
 
     fill(PALETTE.muted);
-    ctx.font = `15px ${FONT}`;
+    font(15);
     text(`Difficulty: ${DIFFICULTY[state.difficulty].label} — change it on the title screen (1 / 2 / 3)`, FIELD.width / 2, py + 634);
     fill(PALETTE.text);
-    ctx.font = `15px ${FONT}`;
+    font(15);
     text('↑ ↓ choose a row  ·  ← → change  ·  Enter confirm  ·  or click', FIELD.width / 2, py + 652);
     drawBimo(152, 92, 0.62, state.time, 0);
   }
@@ -1432,25 +1437,26 @@ export function createRenderer(canvas) {
     if (state.venue && state.venue.rain) drawRain(state.time, true);
     drawMotes(state.time, true);
     drawBarks(state);
-    if (screen === SCREEN_PLAY && state.phase !== 'setpiece') {
+    if (screen === SCREEN_PLAY && state.phase !== 'setpiece' && state.phase !== 'goal') {
       const labelled = new Set([state.controlled, state.players.findIndex((p) => p.hasBall)]);
-      ctx.font = `bold 11px ${FONT}`; align('center'); ctx.textBaseline = 'middle';
+      font(11, 1); align('center'); ctx.textBaseline = 'middle';
       for (const i of labelled) {
         const p = state.players[i];
         if (!p?.name || p.sentOff) continue;
         const label = p.name.split(' ').at(-1).toUpperCase();
         const w = ctx.measureText(label).width + 14;
+        const ly = camY(p.y - 76, 118);
         fill('rgba(8,20,13,0.72)');
-        roundRect(p.x - w / 2, p.y - 76, w, 17, 8); ctx.fill();
+        roundRect(p.x - w / 2, ly, w, 17, 8); ctx.fill();
         fill(teamOf(state, p.team).trim);
-        text(label, p.x, p.y - 67);
+        text(label, p.x, ly + 9);
       }
     }
     if (screen === SCREEN_PLAY && uiInfo.charge > 0) {
       const cp = state.players[state.controlled];
       if (cp) {
         const bw = 64; const bh = 7;
-        const bx = cp.x - bw / 2; const by = cp.y - PLAYER.radius - 56;
+        const bx = cp.x - bw / 2; const by = cp.y + PLAYER.radius + 16;
         fill('rgba(0,0,0,0.55)');
         rect(bx - 1, by - 1, bw + 2, bh + 2);
         fill(uiInfo.charge > 0.85 ? '#ff5a3c' : uiInfo.charge > 0.5 ? '#ffd166' : '#7ec850');
@@ -1471,7 +1477,7 @@ export function createRenderer(canvas) {
     }
 
     if (screen === SCREEN_TITLE) {
-      fill('rgba(8, 20, 13, 0.62)');
+      fill('rgba(8, 20, 13, 0.72)');
       rect(0, 0, FIELD.width, FIELD.height);
       const sun = ctx.createRadialGradient(FIELD.width / 2, 108, 6, FIELD.width / 2, 108, 210);
       sun.addColorStop(0, 'rgba(255, 170, 70, 0.9)');
@@ -1486,24 +1492,24 @@ export function createRenderer(canvas) {
       align('center');
       ctx.textBaseline = 'middle';
       fill(PALETTE.banner);
-      ctx.font = `bold 74px ${FONT}`;
+      font(74, 1);
       text('SUNSET STRIKERS', FIELD.width / 2, 218);
       fill(PALETTE.text);
       ctx.font = `600 24px ${FONT}`;
       text(`Sunset Cup ${state.cup ? state.cup.label : 'Quarter-final'}  ·  5-a-side  ·  2-minute match`, FIELD.width / 2, 272);
       fill(PALETTE.muted);
-      ctx.font = `18px ${FONT}`;
-      text('WASD / arrows — move     Space — shoot     X — pass     V — through ball', FIELD.width / 2, 330);
-      text('Q — switch player     C — tackle     Shift — sprint     P — pause     M — mute', FIELD.width / 2, 358);
+      font(18);
+      text('WASD / arrows — move     Space — shoot     X — pass     V — through ball     Click — shoot', FIELD.width / 2, 330);
+      text('Q — switch player     C — tackle     B — substitute     Shift — sprint     P — pause     M — mute', FIELD.width / 2, 358);
       fill(PALETTE.banner);
-      ctx.font = `bold 20px ${FONT}`;
+      font(20, 1);
       text(`Difficulty: ${DIFFICULTY[uiInfo.difficulty || 'normal'].label}  —  press 1 Amateur · 2 Pro · 3 Legend`, FIELD.width / 2, 392);
       fill(PALETTE.text);
-      ctx.font = `bold 22px ${FONT}`;
+      font(22, 1);
       text('Press Enter or click to pick your team', FIELD.width / 2, 420);
       if (best) {
         fill(PALETTE.muted);
-        ctx.font = `16px ${FONT}`;
+        font(16);
         text(`Best home win: ${best}`, FIELD.width / 2, 462);
       }
       drawBimo(208, 486, 0.95, state.time, 0);
@@ -1535,14 +1541,15 @@ export function createRenderer(canvas) {
       align('center');
       ctx.textBaseline = 'middle';
       fill(PALETTE.banner);
-      ctx.font = `bold 34px ${FONT}`;
+      font(34, 1);
       text(sp.label, FIELD.width / 2, 606);
       fill(team.colour);
-      ctx.font = `bold 19px ${FONT}`;
+      font(19, 1);
       const offender = sp.foulBy >= 0 ? state.players[sp.foulBy] : null;
+      const action = { 'throw-in': 'X / Space to throw', corner: 'X / Space to cross', 'goal-kick': 'X / Space to clear', penalty: 'Space to shoot' }[sp.kind] || 'X to pass · Space to shoot';
       text(offender
-        ? `${team.name} — ${state.players[sp.taker]?.name || ''} to take it · ${offender.name} foul${sp.card ? ` · ${sp.card.toUpperCase()} CARD` : ''}`
-        : `${team.name} — ${state.players[sp.taker] ? state.players[sp.taker].name : ''} to take it · aim with WASD, X to pass, Space to shoot`, FIELD.width / 2, 634);
+        ? `${team.name} — ${state.players[sp.taker]?.name || ''} · ${offender.name} foul${sp.card ? ` · ${sp.card.toUpperCase()} CARD` : ''} · WASD aim · ${action}`
+        : `${team.name} — ${state.players[sp.taker]?.name || ''} to take it · WASD aim · ${action}`, FIELD.width / 2, 634);
     }
 
     if (state.phase === 'replay' && screen === SCREEN_PLAY) {
@@ -1552,12 +1559,12 @@ export function createRenderer(canvas) {
       stroke('rgba(255,255,255,0.25)');
       ctx.stroke();
       fill(PALETTE.banner);
-      ctx.font = `bold 18px ${FONT}`;
+      font(18, 1);
       align('center');
       ctx.textBaseline = 'middle';
       text('⏪ REPLAY', FIELD.width / 2, 135);
       fill(PALETTE.muted);
-      ctx.font = `14px ${FONT}`;
+      font(14);
       text('Enter / Space / X / V to skip', FIELD.width / 2, 168);
     }
 
@@ -1615,7 +1622,7 @@ export function createRenderer(canvas) {
       ctx.font = `bold ${Math.round(76 * (0.82 + enter * 0.18))}px ${FONT}`;
       text(scorerPlayer && scorerPlayer.team !== state.scorer ? 'OWN GOAL!' : 'GOAL!', FIELD.width / 2 + slideX, FIELD.height / 2 - 24);
       fill(scorerTeam.colour);
-      ctx.font = `bold 28px ${FONT}`;
+      font(28, 1);
       text(`${scorerPlayer ? `${scorerPlayer.name}${scorerPlayer.team !== state.scorer ? ' (OG)' : ''} · ` : ''}${scorerTeam.name}  ${state.score.home} – ${state.score.away}`, FIELD.width / 2 + slideX, FIELD.height / 2 + 34);
       ctx.shadowBlur = 0;
       ctx.shadowOffsetY = 0;
@@ -1624,14 +1631,14 @@ export function createRenderer(canvas) {
     }
 
     if (screen === SCREEN_PAUSED) {
-      centrePanel('PAUSED', ['WASD / arrows — move', 'Space — shoot · X — pass · V — through ball', 'Q — switch player · C — tackle · B — substitute', 'Press P, Esc or Enter to resume'], null);
+      centrePanel('PAUSED', ['WASD / arrows — move', 'Space — shoot · X — pass · V — through ball', 'Q — switch player · C — tackle · B — substitute', 'Shift — sprint · Click — shoot · M — mute', 'Press P, Esc or Enter to resume'], null);
     } else if (screen === SCREEN_OVER) {
       drawFullTime(state, best, uiInfo.cupResult, uiInfo.career, uiInfo.newBadges);
     } else if (screen === SCREEN_PLAY) {
       const tickAge = state.commentary && state.commentary.text ? state.time - state.commentary.born : Infinity;
       if (tickAge < 0 || tickAge > COMMENTARY.hold) {
         fill('rgba(244,246,248,0.55)');
-        ctx.font = `13px ${FONT}`;
+        font(13);
         align('left');
         ctx.textBaseline = 'alphabetic';
         text(`You are ${teamOf(state, 'home').name} — the ringed player. V through · Q switch · C tackle · B sub · Space shoot.`, 16, FIELD.height - 12);
